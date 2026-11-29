@@ -5,21 +5,48 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const runtime = "nodejs";
 
 // ── Auth ───────────────────────────────────────────────────────────────────────
-// GHL Marketplace webhooks sign the raw body with HMAC-SHA256 using the
-// app's client secret. Signature arrives in x-ghl-signature header.
-function verifySignature(rawBody: string, header: string | null): boolean {
-  const secret = process.env.GHL_CLIENT_SECRET;
-  if (!secret) {
-    // Fall back to simple secret check if HMAC not configured yet
-    return header === process.env.GHL_WEBHOOK_SECRET;
-  }
-  if (!header) return false;
+// GHL signs webhook bodies with their private key.
+// We verify using GHL's published public keys — no env vars needed.
+//
+// X-GHL-Signature  → Ed25519 (current)
+// X-WH-Signature   → RSA-SHA256 (legacy, deprecated Sep 1 2026)
+
+const GHL_ED25519_PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAi2HR1srL4o18O8BRa7gVJY7G7bupbN3H9AwJrHCDiOg=
+-----END PUBLIC KEY-----`;
+
+const GHL_RSA_PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
+MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAokvo/r9tVgcfZ5DysOSC
+Frm602qYV0MaAiNnX9O8KxMbiyRKWeL9JpCpVpt4XHIcBOK4u3cLSqJGOLaPuXw6
+dO0t6Q/ZVdAV5Phz+ZtzPL16iCGeK9po6D6JHBpbi989mmzMryUnQJezlYJ3DVfB
+csedpinheNnyYeFXolrJvcsjDtfAeRx5ByHQmTnSdFUzuAnC9/GepgLT9SM4nCpv
+uxmZMxrJt5Rw+VUaQ9B8JSvbMPpez4peKaJPZHBbU3OdeCVx5klVXXZQGNHOs8gF
+3kvoV5rTnXV0IknLBXlcKKAQLZcY/Q9rG6Ifi9c+5vqlvHPCUJFT5XUGG5RKgOKU
+J062fRtN+rLYZUV+BjafxQauvC8wSWeYja63VSUruvmNj8xkx2zE/Juc+yjLjTXp
+IocmaiFeAO6fUtNjDeFVkhf5LNb59vECyrHD2SQIrhgXpO4Q3dVNA5rw576PwTzN
+h/AMfHKIjE4xQA1SZuYJmNnmVZLIZBlQAF9Ntd03rfadZ+yDiOXCCs9FkHibELhC
+HULgCsnuDJHcrGNd5/Ddm5hxGQ0ASitgHeMZ0kcIOwKDOzOU53lDza6/Y09T7sYJ
+PQe7z0cvj7aE4B+Ax1ZoZGPzpJlZtGXCsu9aTEGEnKzmsFqwcSsnw3JB31IGKAyk
+T1hhTiaCeIY/OwwwNUY2yvcCAwEAAQ==
+-----END PUBLIC KEY-----`;
+
+function verifySignature(rawBody: string, headers: { ghl: string | null; legacy: string | null }): boolean {
   try {
-    const expected = crypto
-      .createHmac("sha256", secret)
-      .update(rawBody)
-      .digest("hex");
-    return crypto.timingSafeEqual(Buffer.from(header), Buffer.from(expected));
+    if (headers.ghl && headers.ghl !== "N/A") {
+      const ok = crypto.verify(
+        null,
+        Buffer.from(rawBody, "utf8"),
+        GHL_ED25519_PUBLIC_KEY,
+        Buffer.from(headers.ghl, "base64"),
+      );
+      return ok;
+    }
+    if (headers.legacy && headers.legacy !== "N/A") {
+      const verifier = crypto.createVerify("SHA256");
+      verifier.update(rawBody);
+      return verifier.verify(GHL_RSA_PUBLIC_KEY, headers.legacy, "base64");
+    }
+    return false;
   } catch {
     return false;
   }
@@ -56,8 +83,11 @@ interface GhlMessagePayload {
 export async function POST(req: NextRequest) {
   const rawBody = await req.text();
 
-  if (!verifySignature(rawBody, req.headers.get("x-ghl-signature"))) {
-    console.warn("[ghl:webhook] unauthorized — bad or missing signature");
+  if (!verifySignature(rawBody, {
+    ghl:    req.headers.get("x-ghl-signature"),
+    legacy: req.headers.get("x-wh-signature"),
+  })) {
+    console.warn("[ghl:webhook] unauthorized — signature verification failed");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -95,7 +125,7 @@ export async function POST(req: NextRequest) {
 
   if (!company) {
     console.warn(`[ghl:webhook] no company for locationId=${payload.locationId}`);
-    return NextResponse.json({ error: "Company not found" }, { status: 404 });
+    return NextResponse.json({ received: true, handled: false, reason: "company_not_found" });
   }
 
   // Resolve user_id from ghl_user_id
