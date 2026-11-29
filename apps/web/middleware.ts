@@ -22,6 +22,7 @@ const PUBLIC_PATHS = [
   '/api/skip-tracing/ingest',
   '/api/kpi/ingest',
   '/api/kpi/native-ingest',
+  '/api/ghl/webhook',
   '/api/email-reports/cron',
 ]
 
