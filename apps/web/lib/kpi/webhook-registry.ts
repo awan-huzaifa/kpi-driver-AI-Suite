@@ -433,6 +433,66 @@ export const WEBHOOK_REGISTRY: Record<string, WebhookEvent> = {
     },
   },
 
+  // ── Stage update ─────────────────────────────────────────────────────────────
+
+  "stage_update": {
+    type:        "stage_update",
+    ghl_folder:  "00 - Notifications & Contact/Opps / 02 - Lead Contacts",
+    ghl_name:    "Stage Update Automation",
+    kpi_name:    "lead",
+    kpi_type:    "ACQ",
+    status:      "built",
+    description: "Updates the stage field on an existing lead row. Finds the row by contact_id + kpi_name='lead' and sets stage.",
+    fields: {
+      contact_id: {
+        source:   "standard",
+        type:     "string",
+        required: true,
+        maps_to:  "contact_id",
+        notes:    "body.contact_id — used to find the existing lead row",
+      },
+      location_id: {
+        source:   "standard",
+        type:     "string",
+        required: true,
+        maps_to:  "location_id",
+        notes:    "body.location.id — used to resolve company_id",
+      },
+      type: {
+        source:   "customData",
+        type:     "string",
+        required: true,
+        maps_to:  "metadata.source_automation",
+        notes:    "Must be exactly 'stage_update'",
+      },
+      stage: {
+        source:   "customData",
+        type:     "string",
+        required: true,
+        maps_to:  "stage",
+        notes:    "New stage value from GHL pipeline stage",
+      },
+    },
+  },
+
+  // ── Score update ─────────────────────────────────────────────────────────────
+
+  "score_update": {
+    type:        "score_update",
+    ghl_folder:  "00 - Notifications & Contact/Opps / 02 - Lead Contacts",
+    ghl_name:    "Score Update Automation",
+    kpi_name:    "lead",
+    kpi_type:    "ACQ",
+    status:      "built",
+    description: "Updates the score field on an existing lead row. Finds the row by contact_id + kpi_name='lead' and sets score.",
+    fields: {
+      contact_id:  { source: "standard",    type: "string", required: true,  maps_to: "contact_id" },
+      location_id: { source: "standard",    type: "string", required: true,  maps_to: "location_id" },
+      type:        { source: "customData",  type: "string", required: true,  maps_to: "metadata.source_automation", notes: "Must be exactly 'score_update'" },
+      score:       { source: "customData",  type: "number", required: true,  maps_to: "score" },
+    },
+  },
+
   // ── Add future automations below ─────────────────────────────────────────────
 
 } as const satisfies Record<string, WebhookEvent>;

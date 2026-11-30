@@ -109,6 +109,14 @@ export async function POST(req: NextRequest) {
     return handleQualityUpdate(customData, company.id, contact_id, admin);
   }
 
+  if (eventType === "stage_update") {
+    return handleStageUpdate(customData, company.id, contact_id, admin);
+  }
+
+  if (eventType === "score_update") {
+    return handleScoreUpdate(customData, company.id, contact_id, admin);
+  }
+
   return NextResponse.json({ error: "No handler for this event type" }, { status: 500 });
 }
 
@@ -261,6 +269,86 @@ async function handleQualityUpdate(
   }
 
   console.log(`[kpi:ingest] quality updated — contact=${contact_id} quality=${quality} company=${company_id}`);
+  return NextResponse.json({ received: true, updated: true }, { status: 200 });
+}
+
+// ── Score update handler ──────────────────────────────────────────────────────
+
+async function handleScoreUpdate(
+  cd:          Record<string, unknown>,
+  company_id:  string,
+  contact_id:  string,
+  admin:       ReturnType<typeof createAdminClient>,
+) {
+  const raw = cd["score"];
+  if (raw === null || raw === undefined || raw === "" || raw === '""') {
+    return NextResponse.json({ error: "Missing required field: customData.score" }, { status: 400 });
+  }
+  const score = Number(raw);
+  if (isNaN(score)) {
+    return NextResponse.json({ error: "customData.score must be a number" }, { status: 400 });
+  }
+
+  const { data, error } = await admin
+    .from("kpi_events")
+    .update({ score })
+    .eq("company_id", company_id)
+    .eq("contact_id", contact_id)
+    .eq("kpi_name", "lead")
+    .select("id");
+
+  if (error) {
+    console.error("[kpi:ingest] score_update error:", error.message);
+    return NextResponse.json({ error: "Failed to update score" }, { status: 500 });
+  }
+
+  if (!data?.length) {
+    console.warn(`[kpi:ingest] score_update — no lead row found for contact=${contact_id}`);
+    return NextResponse.json({ received: true, updated: false, reason: "lead_not_found" });
+  }
+
+  console.log(`[kpi:ingest] score updated — contact=${contact_id} score=${score} company=${company_id}`);
+  return NextResponse.json({ received: true, updated: true }, { status: 200 });
+}
+
+// ── Stage update handler ──────────────────────────────────────────────────────
+
+async function handleStageUpdate(
+  cd:          Record<string, unknown>,
+  company_id:  string,
+  contact_id:  string,
+  admin:       ReturnType<typeof createAdminClient>,
+) {
+  const clean = (v: unknown): string | null => {
+    if (v === null || v === undefined || v === "" || v === '""') return null;
+    const str = String(v).trim();
+    return str === "" || str === '""' ? null : str;
+  };
+
+  const stage = clean(cd["stage"]);
+  if (!stage) {
+    return NextResponse.json({ error: "Missing required field: customData.stage" }, { status: 400 });
+  }
+
+  const { data, error } = await admin
+    .from("kpi_events")
+    .update({ stage })
+    .eq("company_id", company_id)
+    .eq("contact_id", contact_id)
+    .eq("kpi_name", "lead")
+    .select("id");
+
+  if (error) {
+    console.error("[kpi:ingest] stage_update error:", error.message);
+    return NextResponse.json({ error: "Failed to update stage" }, { status: 500 });
+  }
+
+  if (!data?.length) {
+    console.warn(`[kpi:ingest] stage_update — no lead row found for contact=${contact_id}`);
+    return NextResponse.json({ received: true, updated: false, reason: "lead_not_found" });
+  }
+
+  console.log(`[kpi:ingest] stage updated — contact=${contact_id} stage=${stage} company=${company_id}`);
   return NextResponse.json({ received: true, updated: true }, { status: 200 });
 }
 
