@@ -105,6 +105,10 @@ export async function POST(req: NextRequest) {
     return handleDispoLead(customData, std, company.id, location_id, contact_id, admin);
   }
 
+  if (eventType === "quality_update") {
+    return handleQualityUpdate(customData, company.id, contact_id, admin);
+  }
+
   return NextResponse.json({ error: "No handler for this event type" }, { status: 500 });
 }
 
@@ -223,6 +227,41 @@ async function handleAcqLead(
 
   console.log(`[kpi:ingest] saved kpi_event ${inserted.id} — type=acq_leads contact=${contact_id} company=${company_id}`);
   return NextResponse.json({ received: true, event_id: inserted.id }, { status: 200 });
+}
+
+// ── Quality update handler ────────────────────────────────────────────────────
+
+async function handleQualityUpdate(
+  cd:          Record<string, unknown>,
+  company_id:  string,
+  contact_id:  string,
+  admin:       ReturnType<typeof createAdminClient>,
+) {
+  const clean = (v: unknown): string | null => {
+    if (v === null || v === undefined || v === "" || v === '""') return null;
+    const str = String(v).trim();
+    return str === "" || str === '""' ? null : str;
+  };
+
+  const quality = clean(cd["quality"]);
+  if (!quality) {
+    return NextResponse.json({ error: "Missing required field: customData.quality" }, { status: 400 });
+  }
+
+  const { error } = await admin
+    .from("kpi_events")
+    .update({ quality, quality_updated_at: new Date().toISOString() })
+    .eq("company_id", company_id)
+    .eq("contact_id", contact_id)
+    .eq("kpi_name", "lead");
+
+  if (error) {
+    console.error("[kpi:ingest] quality_update error:", error.message);
+    return NextResponse.json({ error: "Failed to update quality" }, { status: 500 });
+  }
+
+  console.log(`[kpi:ingest] quality updated — contact=${contact_id} quality=${quality} company=${company_id}`);
+  return NextResponse.json({ received: true, updated: true }, { status: 200 });
 }
 
 // ── DISPO lead handler (00.0 - Potential Buyer Created) ───────────────────────

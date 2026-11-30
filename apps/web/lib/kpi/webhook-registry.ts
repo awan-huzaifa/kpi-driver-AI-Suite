@@ -391,6 +391,48 @@ export const WEBHOOK_REGISTRY: Record<string, WebhookEvent> = {
     },
   },
 
+  // ── Quality update ───────────────────────────────────────────────────────────
+
+  "quality_update": {
+    type:        "quality_update",
+    ghl_folder:  "00 - Notifications & Contact/Opps / 02 - Lead Contacts",
+    ghl_name:    "Quality Update Automation",
+    kpi_name:    "lead",
+    kpi_type:    "ACQ",
+    status:      "built",
+    description: "Updates the quality field on an existing lead row. Finds the row by contact_id + kpi_name='lead' and sets quality + quality_updated_at.",
+    fields: {
+      contact_id: {
+        source:   "standard",
+        type:     "string",
+        required: true,
+        maps_to:  "contact_id",
+        notes:    "body.contact_id — used to find the existing lead row",
+      },
+      location_id: {
+        source:   "standard",
+        type:     "string",
+        required: true,
+        maps_to:  "location_id",
+        notes:    "body.location.id — used to resolve company_id",
+      },
+      type: {
+        source:   "customData",
+        type:     "string",
+        required: true,
+        maps_to:  "metadata.source_automation",
+        notes:    "Must be exactly 'quality_update'",
+      },
+      quality: {
+        source:   "customData",
+        type:     "string",
+        required: true,
+        maps_to:  "quality",
+        notes:    "New quality value e.g. Qualified | Disqualified",
+      },
+    },
+  },
+
   // ── Add future automations below ─────────────────────────────────────────────
 
 } as const satisfies Record<string, WebhookEvent>;
