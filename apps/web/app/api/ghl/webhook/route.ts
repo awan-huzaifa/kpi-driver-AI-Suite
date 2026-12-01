@@ -128,7 +128,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ received: true, handled: false, reason: "company_not_found" });
   }
 
-  // Resolve user_id from ghl_user_id
+  // Resolve user_id — try ghl_user_id first, fall back to phone number matching
   let user_id: string | null = null;
   if (payload.userId) {
     const { data: matched } = await admin
@@ -138,6 +138,28 @@ export async function POST(req: NextRequest) {
       .eq("company_id", company.id)
       .maybeSingle();
     user_id = matched?.id ?? null;
+  }
+
+  if (!user_id) {
+    // For outbound: rep's number is in `from`. For inbound: rep's number is in `to`.
+    const repPhone = payload.direction?.toLowerCase() === "outbound" ? payload.from : payload.to;
+    if (repPhone) {
+      const { data: phoneMatch } = await admin
+        .from("user_phones")
+        .select("user_id")
+        .eq("phone", repPhone)
+        .maybeSingle();
+      if (phoneMatch?.user_id) {
+        // Verify the user belongs to this company
+        const { data: userRow } = await admin
+          .from("users")
+          .select("id")
+          .eq("id", phoneMatch.user_id)
+          .eq("company_id", company.id)
+          .maybeSingle();
+        user_id = userRow?.id ?? null;
+      }
+    }
   }
 
   const occurred_at = payload.dateAdded

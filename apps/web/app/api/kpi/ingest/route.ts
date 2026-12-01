@@ -171,7 +171,7 @@ async function handleAcqLead(
     company_id,
     location_id,
     contact_id,
-    kpi_name:    "lead",
+    kpi_name:    s("kpi") ?? "lead",
     kpi_type:    "ACQ",
     occurred_at,
 
@@ -400,7 +400,7 @@ async function handleDispoLead(
     company_id,
     location_id,
     contact_id,
-    kpi_name:    "lead",
+    kpi_name:    s("kpi") ?? "lead",
     kpi_type:    "DISPO",
     occurred_at,
 
