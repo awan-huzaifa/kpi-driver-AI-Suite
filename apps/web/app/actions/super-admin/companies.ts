@@ -82,7 +82,7 @@ export async function addWalletCredits(
 
   const { data, error } = await admin.rpc("add_wallet_balance", {
     p_company_id:  companyId,
-    p_amount:      amountUsd,
+    p_amount_usd:  amountUsd,
     p_description: description,
   });
 
