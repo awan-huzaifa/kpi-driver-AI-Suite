@@ -69,6 +69,28 @@ export async function updateCompanyAdmin(id: string, data: {
   revalidatePath("/super-admin/companies");
 }
 
+export async function addWalletCredits(
+  companyId: string,
+  amountUsd: number,
+  note?: string,
+): Promise<{ newBalance: number }> {
+  await requireSuperAdmin();
+  if (amountUsd <= 0) throw new Error("Amount must be greater than 0");
+
+  const admin = createAdminClient();
+  const description = note?.trim() || "Manual top-up by super admin";
+
+  const { data, error } = await admin.rpc("add_wallet_balance", {
+    p_company_id:  companyId,
+    p_amount:      amountUsd,
+    p_description: description,
+  });
+
+  if (error) throw new Error(error.message);
+  revalidatePath("/super-admin/companies");
+  return { newBalance: Number(data) };
+}
+
 export async function setCompanyReportsEnabled(id: string, enabled: boolean) {
   await requireSuperAdmin();
   const admin = createAdminClient();

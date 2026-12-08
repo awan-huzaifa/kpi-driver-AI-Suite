@@ -56,6 +56,7 @@ function verifySignature(rawBody: string, headers: { ghl: string | null; legacy:
 interface GhlMessagePayload {
   type:                    string;
   locationId:              string;
+  id?:                     string;  // ContactDelete: the contact's GHL id
   contactId:               string;
   conversationId?:         string;
   messageId?:              string;
@@ -98,7 +99,30 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
-  // Only handle InboundMessage and OutboundMessage
+  if (!payload.locationId) {
+    return NextResponse.json({ error: "Missing locationId" }, { status: 400 });
+  }
+
+  const admin = createAdminClient();
+
+  // Resolve company (needed for all handlers)
+  const { data: company } = await admin
+    .from("companies")
+    .select("id")
+    .eq("ghl_sub_account_id", payload.locationId)
+    .maybeSingle();
+
+  if (!company) {
+    console.warn(`[ghl:webhook] no company for locationId=${payload.locationId}`);
+    return NextResponse.json({ received: true, handled: false, reason: "company_not_found" });
+  }
+
+  // Handle contact deletion — archive all rows for this contact
+  if (payload.type === "ContactDelete") {
+    return handleContactDelete(payload, company.id, admin);
+  }
+
+  // Only handle InboundMessage and OutboundMessage beyond this point
   if (payload.type !== "InboundMessage" && payload.type !== "OutboundMessage") {
     return NextResponse.json({ received: true, handled: false, reason: "unhandled_type" });
   }
@@ -110,22 +134,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ received: true, handled: false, reason: "unhandled_channel" });
   }
 
-  if (!payload.locationId || !payload.contactId) {
-    return NextResponse.json({ error: "Missing locationId or contactId" }, { status: 400 });
-  }
-
-  const admin = createAdminClient();
-
-  // Resolve company
-  const { data: company } = await admin
-    .from("companies")
-    .select("id")
-    .eq("ghl_sub_account_id", payload.locationId)
-    .maybeSingle();
-
-  if (!company) {
-    console.warn(`[ghl:webhook] no company for locationId=${payload.locationId}`);
-    return NextResponse.json({ received: true, handled: false, reason: "company_not_found" });
+  if (!payload.contactId) {
+    return NextResponse.json({ error: "Missing contactId" }, { status: 400 });
   }
 
   // Resolve user_id — try ghl_user_id first, fall back to phone number matching
@@ -287,4 +297,32 @@ async function handleSms(
 
   console.log(`[ghl:webhook] SMS saved — id=${inserted.id} dir=${direction} status=${p.status ?? "?"}`);
   return NextResponse.json({ received: true, id: inserted.id });
+}
+
+// ── Contact delete handler ─────────────────────────────────────────────────────
+async function handleContactDelete(
+  p:          GhlMessagePayload,
+  company_id: string,
+  admin:      ReturnType<typeof createAdminClient>,
+) {
+  const contact_id = p.id;
+  if (!contact_id) {
+    console.warn("[ghl:webhook] ContactDelete missing id field");
+    return NextResponse.json({ received: true, handled: false, reason: "missing_contact_id" });
+  }
+
+  const [kpiRes, callRes, smsRes] = await Promise.all([
+    admin.from("kpi_events").update({ archived: true }).eq("contact_id", contact_id).eq("company_id", company_id),
+    admin.from("call_logs").update({ archived: true }).eq("contact_id", contact_id).eq("company_id", company_id),
+    admin.from("sms_logs").update({ archived: true }).eq("contact_id", contact_id).eq("company_id", company_id),
+  ]);
+
+  const errors = [kpiRes.error, callRes.error, smsRes.error].filter(Boolean);
+  if (errors.length) {
+    console.error("[ghl:webhook] ContactDelete archive errors:", errors.map(e => e!.message));
+    return NextResponse.json({ error: "Partial archive failure" }, { status: 500 });
+  }
+
+  console.log(`[ghl:webhook] contact archived — contact_id=${contact_id} company_id=${company_id}`);
+  return NextResponse.json({ received: true, archived: true, contact_id });
 }

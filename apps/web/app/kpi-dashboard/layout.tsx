@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
 import PlatformSidebar from '@/components/platform/PlatformSidebar'
 import ContentShell from '@/components/kpi-dashboard/layout/ContentShell'
 import type { Access } from '@/components/platform/app-data'
@@ -11,7 +12,7 @@ export default async function KpiDashboardLayout({ children }: { children: React
 
   const { data: profile } = await supabase
     .from('users')
-    .select('full_name, email, access_role, app_underwriting, app_sales_coach, app_training_coach, app_note_taker, app_data_enrichment, app_skip_tracing, app_kpi_dashboard')
+    .select('full_name, email, access_role, company_id, app_underwriting, app_sales_coach, app_training_coach, app_note_taker, app_data_enrichment, app_skip_tracing, app_kpi_dashboard')
     .eq('id', user.id)
     .single()
 
@@ -26,12 +27,30 @@ export default async function KpiDashboardLayout({ children }: { children: React
     kpiDashboard:   isAdmin || (profile?.app_kpi_dashboard   ?? false),
   }
 
+  // Fetch distinct lead source categories for sidebar dynamic nav
+  let kpiSourcePages: { href: string; label: string }[] = []
+  if (profile?.company_id) {
+    const admin = createAdminClient()
+    const { data: catRows } = await admin
+      .from('lead_source_categories')
+      .select('category_name')
+      .eq('company_id', profile.company_id)
+    if (catRows) {
+      const cats = [...new Set(catRows.map(r => r.category_name))].sort()
+      kpiSourcePages = cats.map(cat => ({
+        href:  `/kpi-dashboard/source/${encodeURIComponent(cat)}`,
+        label: cat,
+      }))
+    }
+  }
+
   return (
     <div style={{ display: 'flex', minHeight: '100vh', background: '#0D1C2A' }}>
       <PlatformSidebar
         user={{ email: profile?.email ?? user.email ?? '', fullName: profile?.full_name ?? null }}
         access={access}
         accessRole={profile?.access_role}
+        kpiSourcePages={kpiSourcePages}
       />
       <ContentShell>{children}</ContentShell>
     </div>

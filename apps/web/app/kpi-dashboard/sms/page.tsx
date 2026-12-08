@@ -26,12 +26,14 @@ export default async function SmsSourcePage() {
       .from('sms_logs')
       .select('id, contact_id, direction, status, occurred_at, user_id, from_number, to_number, body, users(full_name)')
       .eq('company_id', profile.company_id)
+      .eq('archived', false)
       .gte('occurred_at', since)
       .order('occurred_at', { ascending: false }),
     admin
       .from('kpi_events')
       .select('id, contact_id, kpi_name, kpi_type, occurred_at, contact_name, user_id, contact_type, lead_source, users(full_name)')
       .eq('company_id', profile.company_id)
+      .eq('archived', false)
       .gte('occurred_at', since)
       .order('occurred_at', { ascending: false }),
   ])

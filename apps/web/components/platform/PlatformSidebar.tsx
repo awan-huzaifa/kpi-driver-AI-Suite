@@ -1,12 +1,12 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import React, { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname, useRouter } from 'next/navigation'
 import {
-  Home, Users, CreditCard, Settings,
+  Home, Users, CreditCard, Settings, BarChart2,
   ChevronDown, Lock, LogOut, ShieldCheck, SlidersHorizontal, Menu, X,
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
@@ -16,10 +16,11 @@ import { APP_REGISTRY, type Access, type AppEntry, type SubNavItem } from './app
 /* â”€â”€ Types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 export interface PlatformSidebarProps {
-  user:        { email: string; fullName: string | null }
-  access:      Access
-  accessRole?: 'admin' | 'super_admin' | 'user'
-  isQa?:       boolean
+  user:            { email: string; fullName: string | null }
+  access:          Access
+  accessRole?:     'admin' | 'super_admin' | 'user'
+  isQa?:           boolean
+  kpiSourcePages?: { href: string; label: string }[]
 }
 
 /* â”€â”€ Bottom / workspace nav â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
@@ -72,8 +73,9 @@ function SubNavLink({ item, pathname }: { item: SubNavItem; pathname: string }) 
 
 /* â”€â”€ App nav item (with accordion) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
-function AppNavItem({ app, unlocked, pathname, accessRole, isQa }: {
-  app: AppEntry; unlocked: boolean; pathname: string; accessRole?: string; isQa?: boolean
+function AppNavItem({ app, unlocked, pathname, accessRole, isQa, extraSubNav }: {
+  app: AppEntry; unlocked: boolean; pathname: string; accessRole?: string; isQa?: boolean;
+  extraSubNav?: { href: string; label: string }[]
 }) {
   const Icon      = app.icon
   const appBase   = '/' + (app.href.split('/').filter(Boolean)[0] ?? '')
@@ -81,12 +83,17 @@ function AppNavItem({ app, unlocked, pathname, accessRole, isQa }: {
   const isAdmin   = accessRole === 'admin' || accessRole === 'super_admin'
   const isSuperAdmin = accessRole === 'super_admin'
 
-  const visibleSubNav = (app.subNav ?? []).filter((item) => {
-    if (item.maxRole === 'admin' && isSuperAdmin) return false
-    if (item.minRole === 'super_admin') return isSuperAdmin
-    if (item.qaOnly) return isQa || isSuperAdmin
-    if (item.minRole === 'admin')       return isAdmin
-    return true
+  const dynamicItems: SubNavItem[] = (extraSubNav ?? []).map(item => ({
+    href: item.href, label: item.label, icon: BarChart2 as React.ElementType,
+  }))
+
+  const visibleSubNav: SubNavItem[] = (app.subNav ?? []).flatMap((item) => {
+    if (item.href === '__source_inject__') return dynamicItems
+    if (item.maxRole === 'admin' && isSuperAdmin) return []
+    if (item.minRole === 'super_admin' && !isSuperAdmin) return []
+    if (item.qaOnly && !(isQa || isSuperAdmin)) return []
+    if (item.minRole === 'admin' && !isAdmin) return []
+    return [item]
   })
 
   const showSubNav = isActive && unlocked && visibleSubNav.length > 0
@@ -199,7 +206,7 @@ function NavLink({ href, icon: Icon, label, exact }: { href: string; icon: React
 
 /* â”€â”€ Main export â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
-export default function PlatformSidebar({ user, access, accessRole, isQa }: PlatformSidebarProps) {
+export default function PlatformSidebar({ user, access, accessRole, isQa, kpiSourcePages }: PlatformSidebarProps) {
   const isAdmin      = accessRole === 'admin' || accessRole === 'super_admin'
   const isSuperAdmin = accessRole === 'super_admin'
   const pathname     = usePathname()
@@ -365,6 +372,7 @@ export default function PlatformSidebar({ user, access, accessRole, isQa }: Plat
               pathname={pathname}
               accessRole={accessRole}
               isQa={isQa}
+              extraSubNav={app.id === 'kpi-dashboard' ? kpiSourcePages : undefined}
             />
           )
         })}

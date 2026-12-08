@@ -1,11 +1,11 @@
 'use client'
 
 import { useState, useTransition, useRef } from 'react'
-import { Building2, Plus, Pencil, Trash2, X, Loader2, AlertTriangle, ImagePlus, Upload } from 'lucide-react'
+import { Building2, Plus, Pencil, Trash2, X, Loader2, AlertTriangle, ImagePlus, Upload, Wallet } from 'lucide-react'
 import type { PlanId } from '@kpidriver/auth/types'
 import PlatformShell, { type Access } from '@/components/platform/PlatformShell'
 import { C } from '@/components/platform/brand'
-import { createCompany, updateCompanyAdmin, deleteCompany } from '@/app/actions/super-admin/companies'
+import { createCompany, updateCompanyAdmin, deleteCompany, addWalletCredits } from '@/app/actions/super-admin/companies'
 import { SelectInline } from '@/components/ui/select'
 import { createClient } from '@/lib/supabase/client'
 
@@ -78,6 +78,13 @@ export default function CompaniesClient({ companies: initial, currentUser, planI
   const [deleteTarget, setDeleteTarget] = useState<Company | null>(null)
   const [isPending, startTransition]  = useTransition()
 
+  // Credits modal state
+  const [creditsTarget, setCreditsTarget] = useState<Company | null>(null)
+  const [creditsAmount, setCreditsAmount] = useState('')
+  const [creditsNote, setCreditsNote]     = useState('')
+  const [creditsError, setCreditsError]   = useState<string | null>(null)
+  const [creditsSuccess, setCreditsSuccess] = useState<string | null>(null)
+
   // Logo upload state (edit mode only)
   const [logoFile, setLogoFile]       = useState<File | null>(null)
   const [logoPreview, setLogoPreview] = useState<string | null>(null)
@@ -106,6 +113,37 @@ export default function CompaniesClient({ companies: initial, currentUser, planI
   }
 
   function closeModal() { setModal(null); setError(null); setLogoFile(null); setLogoPreview(null) }
+
+  function openCredits(c: Company) {
+    setCreditsTarget(c)
+    setCreditsAmount('')
+    setCreditsNote('')
+    setCreditsError(null)
+    setCreditsSuccess(null)
+  }
+
+  function closeCredits() { setCreditsTarget(null); setCreditsError(null); setCreditsSuccess(null) }
+
+  function handleAddCredits() {
+    if (!creditsTarget) return
+    const amount = parseFloat(creditsAmount)
+    if (!creditsAmount || isNaN(amount) || amount <= 0) {
+      setCreditsError('Enter a valid amount greater than $0')
+      return
+    }
+    setCreditsError(null)
+    startTransition(async () => {
+      try {
+        const { newBalance } = await addWalletCredits(creditsTarget.id, amount, creditsNote)
+        setCompanies(prev => prev.map(c => c.id === creditsTarget.id ? { ...c, wallet_balance: newBalance } : c))
+        setCreditsSuccess(`Added $${amount.toFixed(2)}. New balance: $${newBalance.toFixed(2)}`)
+        setCreditsAmount('')
+        setCreditsNote('')
+      } catch (e) {
+        setCreditsError(e instanceof Error ? e.message : 'Failed to add credits')
+      }
+    })
+  }
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
@@ -288,6 +326,15 @@ export default function CompaniesClient({ companies: initial, currentUser, planI
                   </td>
                   <td style={{ padding: '14px 22px', textAlign: 'right' }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 4 }}>
+                      <button
+                        onClick={() => openCredits(c)}
+                        title="Add Credits"
+                        style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: C.dimText, padding: 4 }}
+                        onMouseEnter={(e) => (e.currentTarget.style.color = C.green)}
+                        onMouseLeave={(e) => (e.currentTarget.style.color = C.dimText)}
+                      >
+                        <Wallet size={14} />
+                      </button>
                       <button
                         onClick={() => openEdit(c)}
                         style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: C.dimText, padding: 4 }}
@@ -479,6 +526,107 @@ export default function CompaniesClient({ companies: initial, currentUser, planI
                 style={{ padding: '10px 18px', borderRadius: 10, background: 'transparent', border: `1px solid ${C.border}`, color: C.mutedText, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
               >
                 Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Add Credits Modal */}
+      {creditsTarget && (
+        <div style={{
+          position: 'fixed', inset: 0, zIndex: 100,
+          background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)',
+          display: 'flex', alignItems: 'flex-start', justifyContent: 'center',
+          padding: 24, paddingLeft: 272, paddingTop: 80, overflowY: 'auto',
+        }} onClick={(e) => e.target === e.currentTarget && closeCredits()}>
+          <div style={{ background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 28, width: '100%', maxWidth: 420 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(67,183,73,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Wallet size={16} style={{ color: C.green }} />
+                </div>
+                <div>
+                  <p style={{ fontSize: 16, fontWeight: 800, color: C.white, margin: 0 }}>Add Credits</p>
+                  <p style={{ fontSize: 12, color: C.dimText, margin: '2px 0 0' }}>{creditsTarget.name}</p>
+                </div>
+              </div>
+              <button onClick={closeCredits} style={{ background: 'none', border: 'none', cursor: 'pointer', color: C.dimText }}>
+                <X size={18} />
+              </button>
+            </div>
+
+            <div style={{ background: 'rgba(67,183,73,0.06)', border: `1px solid rgba(67,183,73,0.18)`, borderRadius: 10, padding: '10px 14px', marginBottom: 20 }}>
+              <p style={{ fontSize: 11, color: C.dimText, margin: '0 0 2px', textTransform: 'uppercase', letterSpacing: '0.06em', fontWeight: 700 }}>Current Balance</p>
+              <p style={{ fontSize: 20, fontWeight: 800, color: C.green, margin: 0, fontVariantNumeric: 'tabular-nums' }}>
+                ${(creditsTarget.wallet_balance ?? 0).toFixed(2)}
+              </p>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div>
+                <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: C.dimText, letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: 6 }}>
+                  Amount (USD) *
+                </label>
+                <div style={{ position: 'relative' }}>
+                  <span style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: C.dimText, fontSize: 14, fontWeight: 700 }}>$</span>
+                  <input
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    value={creditsAmount}
+                    onChange={(e) => { setCreditsAmount(e.target.value); setCreditsError(null); setCreditsSuccess(null) }}
+                    placeholder="20.00"
+                    style={{
+                      width: '100%', boxSizing: 'border-box',
+                      padding: '10px 12px 10px 26px', borderRadius: 9,
+                      background: 'rgba(255,255,255,0.04)', border: `1px solid ${C.border}`,
+                      color: C.text, fontSize: 14, fontVariantNumeric: 'tabular-nums', outline: 'none',
+                    }}
+                  />
+                </div>
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: C.dimText, letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: 6 }}>
+                  Note (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={creditsNote}
+                  onChange={(e) => setCreditsNote(e.target.value)}
+                  placeholder="Onboarding credit"
+                  style={{
+                    width: '100%', boxSizing: 'border-box',
+                    padding: '10px 12px', borderRadius: 9,
+                    background: 'rgba(255,255,255,0.04)', border: `1px solid ${C.border}`,
+                    color: C.text, fontSize: 13, outline: 'none',
+                  }}
+                />
+              </div>
+            </div>
+
+            {creditsError   && <p style={{ color: C.red,   fontSize: 12, margin: '14px 0 0' }}>{creditsError}</p>}
+            {creditsSuccess && <p style={{ color: C.green, fontSize: 12, margin: '14px 0 0', fontWeight: 600 }}>{creditsSuccess}</p>}
+
+            <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
+              <button
+                onClick={handleAddCredits}
+                disabled={isPending}
+                style={{
+                  flex: 1, padding: '10px 18px', borderRadius: 10, border: 'none', cursor: 'pointer',
+                  background: C.green, color: '#fff', fontSize: 13, fontWeight: 700,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
+                  opacity: isPending ? 0.6 : 1,
+                }}
+              >
+                {isPending && <Loader2 size={13} className="animate-spin" />}
+                Add Credits
+              </button>
+              <button
+                onClick={closeCredits}
+                disabled={isPending}
+                style={{ padding: '10px 18px', borderRadius: 10, background: 'transparent', border: `1px solid ${C.border}`, color: C.mutedText, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
+              >
+                Close
               </button>
             </div>
           </div>
