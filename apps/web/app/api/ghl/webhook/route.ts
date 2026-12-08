@@ -127,10 +127,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ received: true, handled: false, reason: "unhandled_type" });
   }
 
-  const msgType = (payload.messageType ?? "").toUpperCase();
+  const msgTypeStr = (payload.messageTypeString ?? "").toUpperCase();
+  const msgType    = (payload.messageType       ?? "").toUpperCase();
 
-  // Only handle CALL and SMS channels
-  if (msgType !== "CALL" && msgType !== "SMS") {
+  // messageTypeString is the most reliable signal — it's present even when messageType is absent
+  // (e.g. TYPE_IVR_CALL and TYPE_CUSTOM_CALL arrive with no messageType field at all)
+  const isCall = msgTypeStr.includes("CALL") || msgTypeStr.includes("VOICEMAIL") || msgType === "CALL";
+  const isSms  = msgTypeStr.includes("SMS")  || msgType === "SMS" || msgType === "CUSTOM";
+
+  if (!isCall && !isSms) {
+    console.log(`[ghl:webhook] unhandled_channel — messageType=${msgType || "absent"} messageTypeString=${msgTypeStr || "absent"}`);
     return NextResponse.json({ received: true, handled: false, reason: "unhandled_channel" });
   }
 
@@ -176,7 +182,7 @@ export async function POST(req: NextRequest) {
     ? new Date(payload.dateAdded).toISOString()
     : new Date().toISOString();
 
-  if (msgType === "CALL") {
+  if (isCall) {
     return handleCall(payload, company.id, user_id, occurred_at, rawBody, admin);
   }
 
@@ -201,6 +207,7 @@ async function handleCall(
     rawStatus === "no_answer"  ? "no_answer"   :
     rawStatus === "missed"     ? "missed"      :
     rawStatus === "cancelled"  ? "cancelled"   :
+    rawStatus === "ringing"    ? "no_answer"   :
     "no_answer";
 
   const direction = (p.direction ?? "inbound").toLowerCase() as "inbound" | "outbound";
