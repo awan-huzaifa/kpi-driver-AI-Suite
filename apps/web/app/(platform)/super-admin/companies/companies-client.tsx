@@ -1,13 +1,14 @@
 'use client'
 
 import { useState, useTransition, useRef } from 'react'
-import { Building2, Plus, Pencil, Trash2, X, Loader2, AlertTriangle, ImagePlus, Upload, Wallet } from 'lucide-react'
+import { Building2, Plus, Pencil, Trash2, X, Loader2, AlertTriangle, ImagePlus, Upload, Wallet, CreditCard, Zap } from 'lucide-react'
 import type { PlanId } from '@kpidriver/auth/types'
 import PlatformShell, { type Access } from '@/components/platform/PlatformShell'
 import { C } from '@/components/platform/brand'
 import { createCompany, updateCompanyAdmin, deleteCompany, addWalletCredits } from '@/app/actions/super-admin/companies'
 import { SelectInline } from '@/components/ui/select'
 import { createClient } from '@/lib/supabase/client'
+import { TOP_UP_OPTIONS } from '@kpidriver/stripe/topup'
 
 const TIMEZONES = [
   { label: 'US / Canada', options: [
@@ -79,11 +80,13 @@ export default function CompaniesClient({ companies: initial, currentUser, planI
   const [isPending, startTransition]  = useTransition()
 
   // Credits modal state
-  const [creditsTarget, setCreditsTarget] = useState<Company | null>(null)
-  const [creditsAmount, setCreditsAmount] = useState('')
-  const [creditsNote, setCreditsNote]     = useState('')
-  const [creditsError, setCreditsError]   = useState<string | null>(null)
+  const [creditsTarget, setCreditsTarget]   = useState<Company | null>(null)
+  const [creditsAmount, setCreditsAmount]   = useState('')
+  const [creditsNote, setCreditsNote]       = useState('')
+  const [creditsError, setCreditsError]     = useState<string | null>(null)
   const [creditsSuccess, setCreditsSuccess] = useState<string | null>(null)
+  const [selectedPriceId, setSelectedPriceId] = useState<string>(TOP_UP_OPTIONS[0].priceId)
+  const [stripeLoading, setStripeLoading]   = useState(false)
 
   // Logo upload state (edit mode only)
   const [logoFile, setLogoFile]       = useState<File | null>(null)
@@ -120,6 +123,46 @@ export default function CompaniesClient({ companies: initial, currentUser, planI
     setCreditsNote('')
     setCreditsError(null)
     setCreditsSuccess(null)
+    setSelectedPriceId(TOP_UP_OPTIONS[0].priceId)
+  }
+
+  async function handleStripeCharge() {
+    if (!creditsTarget) return
+    if (!creditsTarget.stripe_customer_id) {
+      setCreditsError('This company has no Stripe customer ID saved. Add one in Edit first.')
+      return
+    }
+    setCreditsError(null)
+    setCreditsSuccess(null)
+    setStripeLoading(true)
+    try {
+      const res = await fetch('/api/stripe/topup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ priceId: selectedPriceId, companyId: creditsTarget.id }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        if (data.error === 'no_saved_card') {
+          setCreditsError('No saved card on file for this company. They need to add one from their billing page first.')
+        } else {
+          setCreditsError(data.error ?? 'Stripe charge failed')
+        }
+        return
+      }
+      if (data.url) {
+        window.open(data.url, '_blank')
+        setCreditsSuccess('Stripe Checkout opened in a new tab.')
+      } else if (data.success) {
+        const option = TOP_UP_OPTIONS.find(o => o.priceId === selectedPriceId)
+        setCompanies(prev => prev.map(c => c.id === creditsTarget.id ? { ...c, wallet_balance: data.newBalance } : c))
+        setCreditsSuccess(`Charged $${option?.amount.toFixed(2) ?? ''} via saved card. New balance: $${data.newBalance.toFixed(2)}`)
+      }
+    } catch (e) {
+      setCreditsError(e instanceof Error ? e.message : 'Request failed')
+    } finally {
+      setStripeLoading(false)
+    }
   }
 
   function closeCredits() { setCreditsTarget(null); setCreditsError(null); setCreditsSuccess(null) }
@@ -562,17 +605,59 @@ export default function CompaniesClient({ companies: initial, currentUser, planI
               </p>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <div>
-                <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: C.dimText, letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: 6 }}>
-                  Amount (USD) *
-                </label>
+            {/* Stripe charge section */}
+            <div style={{ border: `1px solid ${C.border}`, borderRadius: 12, padding: 16, marginBottom: 16 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+                <CreditCard size={14} style={{ color: C.blue }} />
+                <span style={{ fontSize: 12, fontWeight: 700, color: C.text, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Charge via Stripe</span>
+                {!creditsTarget?.stripe_customer_id && (
+                  <span style={{ fontSize: 11, color: C.yellow, marginLeft: 'auto' }}>No Stripe ID saved</span>
+                )}
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+                {TOP_UP_OPTIONS.map(opt => (
+                  <button
+                    key={opt.priceId}
+                    onClick={() => setSelectedPriceId(opt.priceId)}
+                    style={{
+                      padding: '7px 14px', borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: 'pointer',
+                      background: selectedPriceId === opt.priceId ? C.blue : 'rgba(255,255,255,0.04)',
+                      border: `1px solid ${selectedPriceId === opt.priceId ? C.blue : C.border}`,
+                      color: selectedPriceId === opt.priceId ? '#fff' : C.bodyText,
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <button
+                onClick={handleStripeCharge}
+                disabled={stripeLoading || !creditsTarget?.stripe_customer_id}
+                style={{
+                  width: '100%', padding: '10px 18px', borderRadius: 10, border: 'none', cursor: creditsTarget?.stripe_customer_id ? 'pointer' : 'not-allowed',
+                  background: creditsTarget?.stripe_customer_id ? C.blue : 'rgba(255,255,255,0.06)',
+                  color: creditsTarget?.stripe_customer_id ? '#fff' : C.dimText,
+                  fontSize: 13, fontWeight: 700,
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
+                  opacity: stripeLoading ? 0.6 : 1,
+                }}
+              >
+                {stripeLoading ? <Loader2 size={13} className="animate-spin" /> : <Zap size={13} />}
+                {stripeLoading ? 'Charging...' : `Charge ${TOP_UP_OPTIONS.find(o => o.priceId === selectedPriceId)?.label ?? ''} via Stripe`}
+              </button>
+            </div>
+
+            {/* Manual credit section */}
+            <div style={{ border: `1px solid ${C.border}`, borderRadius: 12, padding: 16 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+                <Wallet size={14} style={{ color: C.green }} />
+                <span style={{ fontSize: 12, fontWeight: 700, color: C.text, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Manual Credit (No Charge)</span>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div style={{ position: 'relative' }}>
                   <span style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: C.dimText, fontSize: 14, fontWeight: 700 }}>$</span>
                   <input
-                    type="number"
-                    min="0.01"
-                    step="0.01"
+                    type="number" min="0.01" step="0.01"
                     value={creditsAmount}
                     onChange={(e) => { setCreditsAmount(e.target.value); setCreditsError(null); setCreditsSuccess(null) }}
                     placeholder="20.00"
@@ -584,16 +669,10 @@ export default function CompaniesClient({ companies: initial, currentUser, planI
                     }}
                   />
                 </div>
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: C.dimText, letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: 6 }}>
-                  Note (Optional)
-                </label>
                 <input
-                  type="text"
-                  value={creditsNote}
+                  type="text" value={creditsNote}
                   onChange={(e) => setCreditsNote(e.target.value)}
-                  placeholder="Onboarding credit"
+                  placeholder="Note (e.g. Onboarding credit)"
                   style={{
                     width: '100%', boxSizing: 'border-box',
                     padding: '10px 12px', borderRadius: 9,
@@ -601,29 +680,29 @@ export default function CompaniesClient({ companies: initial, currentUser, planI
                     color: C.text, fontSize: 13, outline: 'none',
                   }}
                 />
+                <button
+                  onClick={handleAddCredits}
+                  disabled={isPending}
+                  style={{
+                    width: '100%', padding: '10px 18px', borderRadius: 10, border: `1px solid rgba(67,183,73,0.3)`, cursor: 'pointer',
+                    background: 'rgba(67,183,73,0.15)',
+                    color: C.green, fontSize: 13, fontWeight: 700,
+                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
+                    opacity: isPending ? 0.6 : 1,
+                  } as React.CSSProperties}
+                >
+                  {isPending && <Loader2 size={13} className="animate-spin" />}
+                  Add Manual Credit
+                </button>
               </div>
             </div>
 
             {creditsError   && <p style={{ color: C.red,   fontSize: 12, margin: '14px 0 0' }}>{creditsError}</p>}
             {creditsSuccess && <p style={{ color: C.green, fontSize: 12, margin: '14px 0 0', fontWeight: 600 }}>{creditsSuccess}</p>}
 
-            <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
-              <button
-                onClick={handleAddCredits}
-                disabled={isPending}
-                style={{
-                  flex: 1, padding: '10px 18px', borderRadius: 10, border: 'none', cursor: 'pointer',
-                  background: C.green, color: '#fff', fontSize: 13, fontWeight: 700,
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7,
-                  opacity: isPending ? 0.6 : 1,
-                }}
-              >
-                {isPending && <Loader2 size={13} className="animate-spin" />}
-                Add Credits
-              </button>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
               <button
                 onClick={closeCredits}
-                disabled={isPending}
                 style={{ padding: '10px 18px', borderRadius: 10, background: 'transparent', border: `1px solid ${C.border}`, color: C.mutedText, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
               >
                 Close

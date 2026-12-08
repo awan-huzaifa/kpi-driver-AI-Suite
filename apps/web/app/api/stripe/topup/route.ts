@@ -45,13 +45,36 @@ export async function POST(request: Request) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const { priceId } = await request.json() as { priceId: string }
+  const body = await request.json() as { priceId: string; companyId?: string }
+  const { priceId } = body
   if (!priceId) return NextResponse.json({ error: 'Missing priceId' }, { status: 400 })
 
   const option = TOP_UP_OPTIONS.find((o) => o.priceId === priceId)
   if (!option) return NextResponse.json({ error: 'Unknown price' }, { status: 400 })
 
-  const { customer, companyId } = await getCompanyStripeCustomer(user.id, user.email!)
+  // Super admin can pass a target companyId to charge on behalf of a company
+  const admin = createAdminClient()
+  let customer: Awaited<ReturnType<typeof getCompanyStripeCustomer>>['customer']
+  let companyId: string
+
+  if (body.companyId) {
+    // Verify caller is super_admin
+    const { data: callerProfile } = await admin.from('users').select('access_role').eq('id', user.id).single()
+    if (callerProfile?.access_role !== 'super_admin') {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+    const { data: company } = await admin.from('companies').select('id, stripe_customer_id, name').eq('id', body.companyId).single()
+    if (!company) return NextResponse.json({ error: 'Company not found' }, { status: 404 })
+    if (!company.stripe_customer_id) return NextResponse.json({ error: 'no_saved_card' }, { status: 422 })
+    const { getOrCreateCompanyCustomer } = await import('@kpidriver/stripe/subscription')
+    const result = await getOrCreateCompanyCustomer(company.stripe_customer_id, user.email!, company.id)
+    customer  = result.customer
+    companyId = company.id
+  } else {
+    const resolved = await getCompanyStripeCustomer(user.id, user.email!)
+    customer  = resolved.customer
+    companyId = resolved.companyId
+  }
   const { paymentMethods, defaultPaymentMethodId } = await listPaymentMethods(customer.id)
 
   const defaultPm = defaultPaymentMethodId
@@ -59,7 +82,6 @@ export async function POST(request: Request) {
     : null
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'
-  const admin  = createAdminClient()
 
   // Fetch company name for Stripe description
   const { data: companyRow } = await admin.from('companies').select('name').eq('id', companyId).single()

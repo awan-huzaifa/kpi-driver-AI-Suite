@@ -87,6 +87,7 @@ export async function addWalletCredits(
   });
 
   if (error) throw new Error(error.message);
+  console.log(`[super-admin] wallet top-up: company=${companyId} amount=$${amountUsd} note="${description}" newBalance=$${Number(data)}`);
   revalidatePath("/super-admin/companies");
   return { newBalance: Number(data) };
 }
