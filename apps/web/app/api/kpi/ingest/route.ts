@@ -261,7 +261,7 @@ async function handleQualityUpdate(
     .update({ quality, quality_updated_at: new Date().toISOString() })
     .eq("company_id", company_id)
     .eq("contact_id", contact_id)
-    .eq("kpi_name", "lead")
+    .ilike("kpi_name", "lead")
     .select("id");
 
   if (error) {
@@ -300,7 +300,7 @@ async function handleScoreUpdate(
     .update({ score })
     .eq("company_id", company_id)
     .eq("contact_id", contact_id)
-    .eq("kpi_name", "lead")
+    .ilike("kpi_name", "lead")
     .select("id");
 
   if (error) {
@@ -341,7 +341,7 @@ async function handleStageUpdate(
     .update({ stage })
     .eq("company_id", company_id)
     .eq("contact_id", contact_id)
-    .eq("kpi_name", "lead")
+    .ilike("kpi_name", "lead")
     .select("id");
 
   if (error) {
