@@ -256,16 +256,22 @@ async function handleQualityUpdate(
     return NextResponse.json({ error: "Missing required field: customData.quality" }, { status: 400 });
   }
 
-  const { error } = await admin
+  const { data, error } = await admin
     .from("kpi_events")
     .update({ quality, quality_updated_at: new Date().toISOString() })
     .eq("company_id", company_id)
     .eq("contact_id", contact_id)
-    .eq("kpi_name", "lead");
+    .eq("kpi_name", "lead")
+    .select("id");
 
   if (error) {
     console.error("[kpi:ingest] quality_update error:", error.message);
     return NextResponse.json({ error: "Failed to update quality" }, { status: 500 });
+  }
+
+  if (!data?.length) {
+    console.warn(`[kpi:ingest] quality_update — no lead row found for contact=${contact_id}`);
+    return NextResponse.json({ received: true, updated: false, reason: "lead_not_found" });
   }
 
   console.log(`[kpi:ingest] quality updated — contact=${contact_id} quality=${quality} company=${company_id}`);

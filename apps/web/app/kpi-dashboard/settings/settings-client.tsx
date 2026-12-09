@@ -20,14 +20,15 @@ interface Props {
 }
 
 const FUNNEL_STAGES = [
-  { key: 'lead',             label: 'Lead'            },
-  { key: 'lead_assigned',    label: 'Lead Assigned'   },
-  { key: 'appointment_set',  label: 'Appt Set'        },
-  { key: 'appointment_held', label: 'Appt Held'       },
-  { key: 'offer_made',       label: 'Offer Made'      },
-  { key: 'contract_sent',    label: 'Contract Sent'   },
-  { key: 'contract_signed',  label: 'Contract Signed' },
-  { key: 'closed_deal',      label: 'Closed Deal'     },
+  { key: 'lead',                     label: 'Lead'            },
+  { key: 'lead_assigned',            label: 'Lead Assigned'   },
+  { key: 'live_transfer_successful', label: 'Live Transfer'   },
+  { key: 'appointment_set',          label: 'Appt Set'        },
+  { key: 'appointment_held',         label: 'Appt Held'       },
+  { key: 'offer_made',               label: 'Offer Made'      },
+  { key: 'contract_sent',            label: 'Contract Sent'   },
+  { key: 'contract_signed',          label: 'Contract Signed' },
+  { key: 'closed_deal',              label: 'Closed Deal'     },
 ]
 
 const SPEED_STEPS = FUNNEL_STAGES.flatMap((from, i) =>
@@ -57,26 +58,99 @@ export default function SettingsClient({
   const [renamingCat, setRenamingCat] = useState<string | null>(null)
   const [renameVal,   setRenameVal]   = useState('')
 
-  // Speed KPI Goals
-  const [goalDrafts,  setGoalDrafts]  = useState<Record<string, string>>(
-    Object.fromEntries(SPEED_STEPS.map(s => [s.key, initialSpeedGoals[s.key] != null ? String(initialSpeedGoals[s.key]) : '']))
+  // Unit helpers — shared by speed KPI goals and activity goals
+  function detectUnit(hours: number | undefined): 'min' | 'hr' | 'day' {
+    if (!hours) return 'hr'
+    if (hours < 1)  return 'min'
+    if (hours < 24) return 'hr'
+    return 'day'
+  }
+  function toDisplayValue(hours: number | undefined, unit: 'min' | 'hr' | 'day'): string {
+    if (!hours) return ''
+    if (unit === 'min') return String(Math.round(hours * 60))
+    if (unit === 'day') return String(parseFloat((hours / 24).toFixed(2)))
+    return String(parseFloat(hours.toFixed(2)))
+  }
+  function displayToHours(val: string, unit: 'min' | 'hr' | 'day'): number {
+    const n = Number(val)
+    if (unit === 'min') return n / 60
+    if (unit === 'day') return n * 24
+    return n
+  }
+
+  // Speed KPI Goals — drafts stored in display unit, units tracked per step
+  const [goalUnits, setGoalUnits] = useState<Record<string, 'min' | 'hr' | 'day'>>(() =>
+    Object.fromEntries(SPEED_STEPS.map(s => [s.key, detectUnit(initialSpeedGoals[s.key])]))
   )
-  const [goalSaved,   setGoalSaved]   = useState(false)
+  const [goalDrafts, setGoalDrafts] = useState<Record<string, string>>(() =>
+    Object.fromEntries(SPEED_STEPS.map(s => {
+      const unit = detectUnit(initialSpeedGoals[s.key])
+      return [s.key, toDisplayValue(initialSpeedGoals[s.key], unit)]
+    }))
+  )
   const [goalError,   setGoalError]   = useState<string | null>(null)
   const [savedKeys,   setSavedKeys]   = useState<Set<string>>(new Set())
   const [savingKeys,  setSavingKeys]  = useState<Set<string>>(new Set())
+
+  // Activity Goals (contact rate + speed to first contact)
+  const [actSavedKeys,  setActSavedKeys]  = useState<Set<string>>(new Set())
+  const [actSavingKeys, setActSavingKeys] = useState<Set<string>>(new Set())
+  const [actError,      setActError]      = useState<string | null>(null)
+
+  // Contact rate goal — stored as a percentage (0-100)
+  const [crDraft, setCrDraft] = useState<string>(
+    initialSpeedGoals['contact_rate'] != null ? String(initialSpeedGoals['contact_rate']) : ''
+  )
+
+  // Speed to first contact — stored in hours; display in selected unit
+  const initSfcHours = initialSpeedGoals['speed_to_first_contact']
+  const initSfcUnit  = detectUnit(initSfcHours)
+  const [sfcUnit,  setSfcUnit]  = useState<'min' | 'hr' | 'day'>(initSfcUnit)
+  const [sfcDraft, setSfcDraft] = useState<string>(toDisplayValue(initSfcHours, initSfcUnit))
+
+  async function handleSaveActivity(key: string, rawValue: string, unit?: 'min' | 'hr' | 'day') {
+    if (!companyId) return
+    // compute stored value (hours for speed, raw % for contact_rate)
+    let storedVal: number | null = null
+    if (rawValue !== '' && Number(rawValue) > 0) {
+      if (key === 'contact_rate') {
+        storedVal = Math.min(100, Math.max(0, Number(rawValue)))
+      } else {
+        const n = Number(rawValue)
+        if (unit === 'min')      storedVal = n / 60
+        else if (unit === 'day') storedVal = n * 24
+        else                     storedVal = n
+      }
+    }
+    // Check if unchanged
+    const prev = initialSpeedGoals[key]
+    if (storedVal === null && (prev == null || prev === 0)) return
+    if (storedVal != null && prev != null && Math.abs(storedVal - prev) < 0.0001) return
+
+    setActSavingKeys(k => new Set(k).add(key))
+    setActError(null)
+    try {
+      const goals: SpeedGoals = storedVal != null ? { [key]: storedVal } : {}
+      const res = await saveSpeedGoals(companyId, goals)
+      if (res.error) { setActError(res.error); return }
+      setActSavedKeys(k => new Set(k).add(key))
+      setTimeout(() => setActSavedKeys(k => { const n = new Set(k); n.delete(key); return n }), 2000)
+      router.refresh()
+    } catch (e: any) { setActError(e.message) }
+    finally { setActSavingKeys(k => { const n = new Set(k); n.delete(key); return n }) }
+  }
 
   const companyId = initialCompanyId
 
   async function handleSaveOne(stepKey: string, rawValue: string) {
     if (!companyId) return
-    const v = Number(rawValue)
-    const prev = initialSpeedGoals[stepKey]
-    const prevStr = prev != null ? String(prev) : ''
-    if (rawValue === prevStr) return // unchanged — skip
+    const unit = goalUnits[stepKey] ?? 'hr'
+    const storedHours = rawValue !== '' && Number(rawValue) > 0 ? displayToHours(rawValue, unit) : 0
+    const prev = initialSpeedGoals[stepKey] ?? 0
+    if (Math.abs(storedHours - prev) < 0.0001) return // unchanged — skip
     setSavingKeys(k => new Set(k).add(stepKey))
     try {
-      const goals: SpeedGoals = rawValue !== '' && v > 0 ? { [stepKey]: v } : {}
+      const goals: SpeedGoals = storedHours > 0 ? { [stepKey]: storedHours } : {}
       const res = await saveSpeedGoals(companyId, goals)
       if (res.error) { setGoalError(res.error); return }
       setSavedKeys(k => new Set(k).add(stepKey))
@@ -86,26 +160,7 @@ export default function SettingsClient({
     finally { setSavingKeys(k => { const n = new Set(k); n.delete(stepKey); return n }) }
   }
 
-  async function handleSaveGoals() {
-    if (!companyId) return
-    setGoalError(null)
-    const goals: SpeedGoals = {}
-    for (const step of SPEED_STEPS) {
-      const v = Number(goalDrafts[step.key])
-      if (goalDrafts[step.key] !== '' && v > 0) goals[step.key] = v
-    }
-    startTransition(async () => {
-      try {
-        const res = await saveSpeedGoals(companyId, goals)
-        if (res.error) { setGoalError(res.error); return }
-        setGoalSaved(true)
-        setTimeout(() => setGoalSaved(false), 2500)
-        router.refresh()
-      } catch (e: any) { setGoalError(e.message) }
-    })
-  }
-
-  const existingCategories = useMemo(() =>
+const existingCategories = useMemo(() =>
     [...new Set(mappings.map(m => m.category_name))].sort()
   , [mappings])
 
@@ -170,6 +225,12 @@ export default function SettingsClient({
 
   return (
     <div style={{ padding: '32px 40px', minHeight: '100vh' }}>
+      {/* Remove browser number-input spinners globally for this page */}
+      <style>{`
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type=number] { -moz-appearance: textfield; }
+      `}</style>
       <div style={{ maxWidth: 860, margin: '0 auto' }}>
 
       {/* ── Page header ── */}
@@ -504,39 +565,72 @@ export default function SettingsClient({
                         const isSaving= savingKeys.has(step.key)
                         const borderColor = isSaved ? C.green : hasVal ? `${groupColor}35` : 'rgba(255,255,255,0.07)'
                         const bgColor     = isSaved ? 'rgba(67,183,73,0.06)' : hasVal ? `${groupColor}08` : 'rgba(255,255,255,0.025)'
-                        return (
-                          <div key={step.key} style={{ background: bgColor, border: `1px solid ${borderColor}`, borderRadius: 10, padding: '12px 14px', transition: 'all 0.2s' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                              <div style={{ fontSize: 11, fontWeight: 600, color: isSaved ? C.green : hasVal ? groupColor : C.mutedText }}>→ {step.toLabel}</div>
-                              {isSaved && <span style={{ fontSize: 9, fontWeight: 700, color: C.green }}>✓ Saved</span>}
-                              {isSaving && <span style={{ fontSize: 9, color: C.dimText }}>Saving…</span>}
-                            </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                              <input
-                                type="number"
-                                min="0"
-                                step="1"
-                                value={val}
-                                onChange={e => setGoalDrafts(prev => ({ ...prev, [step.key]: e.target.value }))}
-                                onBlur={e => handleSaveOne(step.key, e.target.value)}
-                                placeholder="—"
-                                style={{
-                                  background: 'rgba(13,28,42,0.8)',
-                                  border: `1px solid ${isSaved ? C.green : hasVal ? `${groupColor}40` : bd}`,
-                                  borderRadius: 7, color: C.text, fontSize: 14, fontWeight: 400,
-                                  padding: '6px 10px', width: 72, outline: 'none',
-                                  transition: 'border-color 0.2s',
-                                }}
-                              />
-                              <span style={{ fontSize: 12, color: C.dimText }}>hrs</span>
-                              {hasVal && (
-                                <span style={{ marginLeft: 'auto', fontSize: 10, color: isSaved ? C.green : groupColor, fontWeight: 700 }}>
-                                  {Number(val) >= 24 ? `${(Number(val) / 24).toFixed(1)}d` : `${val}h`}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        )
+                        return (() => {
+                            const unit = goalUnits[step.key] ?? 'hr'
+                            const unitLabels: { value: 'min' | 'hr' | 'day'; label: string }[] = [
+                              { value: 'min', label: 'Mins' },
+                              { value: 'hr',  label: 'Hrs'  },
+                              { value: 'day', label: 'Days' },
+                            ]
+                            return (
+                              <div key={step.key} style={{ background: bgColor, border: `1px solid ${borderColor}`, borderRadius: 10, padding: '12px 14px', transition: 'all 0.2s' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                                  <div style={{ fontSize: 11, fontWeight: 600, color: isSaved ? C.green : hasVal ? groupColor : C.mutedText }}>→ {step.toLabel}</div>
+                                  {isSaved  && <span style={{ fontSize: 9, fontWeight: 700, color: C.green }}>✓ Saved</span>}
+                                  {isSaving && <span style={{ fontSize: 9, color: C.dimText }}>Saving…</span>}
+                                </div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                  <input
+                                    type="number" min="0" step="1"
+                                    value={val}
+                                    onChange={e => setGoalDrafts(prev => ({ ...prev, [step.key]: e.target.value }))}
+                                    onBlur={e => handleSaveOne(step.key, e.target.value)}
+                                    placeholder="—"
+                                    style={{
+                                      background: 'rgba(13,28,42,0.8)',
+                                      border: `1px solid ${isSaved ? C.green : hasVal ? `${groupColor}40` : bd}`,
+                                      borderRadius: 7, color: C.text, fontSize: 14,
+                                      padding: '5px 8px', width: 60, outline: 'none',
+                                      transition: 'border-color 0.2s',
+                                    }}
+                                  />
+                                  <div style={{ display: 'flex', borderRadius: 6, border: `1px solid ${bd}`, overflow: 'hidden' }}>
+                                    {unitLabels.map(opt => (
+                                      <button
+                                        key={opt.value}
+                                        onClick={() => {
+                                          const curVal = goalDrafts[step.key]
+                                          const curUnit = goalUnits[step.key] ?? 'hr'
+                                          // convert current display value to new unit
+                                          if (curVal && Number(curVal) > 0) {
+                                            const hours = displayToHours(curVal, curUnit)
+                                            const newDisplay = toDisplayValue(hours, opt.value)
+                                            setGoalDrafts(prev => ({ ...prev, [step.key]: newDisplay }))
+                                          }
+                                          setGoalUnits(prev => ({ ...prev, [step.key]: opt.value }))
+                                          // re-save with new unit if there's a value
+                                          if (curVal && Number(curVal) > 0) {
+                                            const hours = displayToHours(curVal, curUnit)
+                                            const newDisplay = toDisplayValue(hours, opt.value)
+                                            handleSaveOne(step.key, newDisplay)
+                                          }
+                                        }}
+                                        style={{
+                                          padding: '4px 7px', border: 'none', cursor: 'pointer', fontSize: 11, fontWeight: 700,
+                                          background: unit === opt.value ? groupColor : 'rgba(255,255,255,0.03)',
+                                          color: unit === opt.value ? '#fff' : C.dimText,
+                                          borderRight: opt.value !== 'day' ? `1px solid ${bd}` : 'none',
+                                          transition: 'all 0.15s',
+                                        }}
+                                      >
+                                        {opt.label}
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                              </div>
+                            )
+                          })()
                       })}
                     </div>
                   </div>
@@ -544,26 +638,148 @@ export default function SettingsClient({
               })}
 
               {goalError && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(237,31,36,0.1)', border: `1px solid ${C.red}`, borderRadius: 8, padding: '8px 12px', marginBottom: 12, fontSize: 12, color: C.red }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(237,31,36,0.1)', border: `1px solid ${C.red}`, borderRadius: 8, padding: '8px 12px', fontSize: 12, color: C.red }}>
                   <AlertCircle size={12} /> {goalError}
                 </div>
               )}
+            </div>
+          </div>
 
-              <button
-                onClick={handleSaveGoals}
-                disabled={isPending}
-                style={{
-                  background: goalSaved ? C.green : C.blue,
-                  color: C.white, border: 'none', borderRadius: 8,
-                  fontSize: 13, fontWeight: 700, padding: '10px 24px',
-                  cursor: isPending ? 'not-allowed' : 'pointer',
-                  opacity: isPending ? 0.6 : 1,
-                  display: 'flex', alignItems: 'center', gap: 6,
-                  transition: 'all 0.15s',
-                }}
-              >
-                {goalSaved ? <><Check size={14} /> Saved!</> : 'Save Goals'}
-              </button>
+          {/* ── Activity Goals ── */}
+          <div style={{ background: C.card, border: `1px solid ${bd}`, borderRadius: 14, overflow: 'hidden' }}>
+            <div style={{ padding: '16px 24px', borderBottom: `1px solid ${bd}`, display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div style={{ width: 30, height: 30, borderRadius: 8, background: 'rgba(67,183,73,0.12)', border: '1px solid rgba(67,183,73,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Clock size={14} style={{ color: C.green }} />
+              </div>
+              <div>
+                <div style={{ fontSize: 14, fontWeight: 700, color: C.white }}>Activity Goals</div>
+                <div style={{ fontSize: 11, color: C.dimText, marginTop: 1 }}>Contact rate target and speed to first contact goal</div>
+              </div>
+            </div>
+
+            <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+
+              {/* Contact Rate goal */}
+              {(() => {
+                const key = 'contact_rate'
+                const isSaved  = actSavedKeys.has(key)
+                const isSaving = actSavingKeys.has(key)
+                const hasVal   = crDraft !== '' && Number(crDraft) > 0
+                return (
+                  <div style={{
+                    background: isSaved ? 'rgba(67,183,73,0.06)' : hasVal ? 'rgba(67,183,73,0.03)' : 'rgba(255,255,255,0.025)',
+                    border: `1px solid ${isSaved ? C.green : hasVal ? 'rgba(67,183,73,0.3)' : bd}`,
+                    borderRadius: 12, padding: '16px 18px', transition: 'all 0.2s',
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                      <div>
+                        <div style={{ fontSize: 13, fontWeight: 700, color: C.white }}>Contact Rate Goal</div>
+                        <div style={{ fontSize: 11, color: C.dimText, marginTop: 2 }}>Minimum % of leads that should be contacted</div>
+                      </div>
+                      {isSaved  && <span style={{ fontSize: 11, fontWeight: 700, color: C.green }}>✓ Saved</span>}
+                      {isSaving && <span style={{ fontSize: 11, color: C.dimText }}>Saving…</span>}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <input
+                        type="number" min="0" max="100" step="1"
+                        value={crDraft}
+                        onChange={e => setCrDraft(e.target.value)}
+                        onBlur={e => handleSaveActivity(key, e.target.value)}
+                        placeholder="e.g. 70"
+                        style={{
+                          background: 'rgba(13,28,42,0.8)', border: `1px solid ${isSaved ? C.green : hasVal ? 'rgba(67,183,73,0.4)' : bd}`,
+                          borderRadius: 7, color: C.text, fontSize: 14, padding: '8px 12px', width: 90, outline: 'none',
+                        }}
+                      />
+                      <span style={{ fontSize: 14, fontWeight: 700, color: C.dimText }}>%</span>
+                      {hasVal && <span style={{ fontSize: 12, color: C.green, fontWeight: 600, marginLeft: 4 }}>goal: {crDraft}%</span>}
+                    </div>
+                  </div>
+                )
+              })()}
+
+              {/* Speed to First Contact goal */}
+              {(() => {
+                const key = 'speed_to_first_contact'
+                const isSaved  = actSavedKeys.has(key)
+                const isSaving = actSavingKeys.has(key)
+                const hasVal   = sfcDraft !== '' && Number(sfcDraft) > 0
+                const unitOptions: { value: 'min' | 'hr' | 'day'; label: string }[] = [
+                  { value: 'min', label: 'Mins' },
+                  { value: 'hr',  label: 'Hrs'  },
+                  { value: 'day', label: 'Days' },
+                ]
+                // human label for current value
+                const previewLabel = hasVal
+                  ? sfcUnit === 'min' ? `${sfcDraft} min`
+                  : sfcUnit === 'day' ? `${sfcDraft} day${Number(sfcDraft) !== 1 ? 's' : ''}`
+                  : `${sfcDraft} hr${Number(sfcDraft) !== 1 ? 's' : ''}`
+                  : null
+                return (
+                  <div style={{
+                    background: isSaved ? 'rgba(48,125,192,0.06)' : hasVal ? 'rgba(48,125,192,0.03)' : 'rgba(255,255,255,0.025)',
+                    border: `1px solid ${isSaved ? C.blue : hasVal ? 'rgba(48,125,192,0.3)' : bd}`,
+                    borderRadius: 12, padding: '16px 18px', transition: 'all 0.2s',
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                      <div>
+                        <div style={{ fontSize: 13, fontWeight: 700, color: C.white }}>Speed to First Contact Goal</div>
+                        <div style={{ fontSize: 11, color: C.dimText, marginTop: 2 }}>Max time allowed before first outbound touch on a new lead</div>
+                      </div>
+                      {isSaved  && <span style={{ fontSize: 11, fontWeight: 700, color: C.green }}>✓ Saved</span>}
+                      {isSaving && <span style={{ fontSize: 11, color: C.dimText }}>Saving…</span>}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <input
+                        type="number" min="0" step="1"
+                        value={sfcDraft}
+                        onChange={e => setSfcDraft(e.target.value)}
+                        onBlur={e => handleSaveActivity(key, e.target.value, sfcUnit)}
+                        placeholder="e.g. 5"
+                        style={{
+                          background: 'rgba(13,28,42,0.8)', border: `1px solid ${isSaved ? C.green : hasVal ? 'rgba(48,125,192,0.4)' : bd}`,
+                          borderRadius: 7, color: C.text, fontSize: 14, padding: '8px 12px', width: 90, outline: 'none',
+                        }}
+                      />
+                      <div style={{ display: 'flex', borderRadius: 8, border: `1px solid ${bd}`, overflow: 'hidden' }}>
+                        {unitOptions.map(opt => (
+                          <button
+                            key={opt.value}
+                            onClick={() => {
+                              if (sfcDraft !== '' && Number(sfcDraft) > 0) {
+                                const hours = displayToHours(sfcDraft, sfcUnit)
+                                setSfcDraft(toDisplayValue(hours, opt.value))
+                              }
+                              setSfcUnit(opt.value)
+                              if (sfcDraft !== '' && Number(sfcDraft) > 0) {
+                                const hours = displayToHours(sfcDraft, sfcUnit)
+                                const newDisplay = toDisplayValue(hours, opt.value)
+                                handleSaveActivity(key, newDisplay, opt.value)
+                              }
+                            }}
+                            style={{
+                              padding: '5px 10px', border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 700,
+                              background: sfcUnit === opt.value ? C.blue : 'rgba(255,255,255,0.03)',
+                              color: sfcUnit === opt.value ? '#fff' : C.dimText,
+                              borderRight: opt.value !== 'day' ? `1px solid ${bd}` : 'none',
+                              transition: 'all 0.15s',
+                            }}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                      {previewLabel && <span style={{ fontSize: 12, color: C.blue, fontWeight: 600, marginLeft: 4 }}>goal: {previewLabel}</span>}
+                    </div>
+                  </div>
+                )
+              })()}
+
+              {actError && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(237,31,36,0.1)', border: `1px solid ${C.red}`, borderRadius: 8, padding: '8px 12px', fontSize: 12, color: C.red }}>
+                  <AlertCircle size={12} /> {actError}
+                </div>
+              )}
             </div>
           </div>
 

@@ -140,46 +140,32 @@ const NEGATIVE_KPIS = [
 
 // ── Funnel config ─────────────────────────────────────────────────────────────
 
-const MAIN_STAGES = [
-  { key: 'lead',             label: 'Lead'             },
-  { key: 'lead_assigned',    label: 'Lead Assigned'    },
-  { key: 'appointment_set',  label: 'Appointment Set'  },
-  { key: 'appointment_held', label: 'Appointment Held' },
-  { key: 'offer_made',       label: 'Offer Made'       },
-  { key: 'contract_sent',    label: 'Contract Sent'    },
-  { key: 'contract_signed',  label: 'Contract Signed'  },
-  { key: 'closed_deal',      label: 'Closed Deal'      },
+const PIPELINE_ROWS: { key: string; label: string; color: string }[] = [
+  { key: 'lead',                      label: 'Lead',               color: C.blue  },
+  { key: 'lead_assigned',             label: 'Lead Assigned',      color: C.blue  },
+  { key: 'live_transfer_successful',  label: 'Live Transfer ✓',    color: C.green },
+  { key: 'live_transfer_unsuccessful',label: 'Live Transfer ✗',    color: C.red   },
+  { key: 'appointment_set',           label: 'Appointment Set',    color: C.blue  },
+  { key: 'appointment_held',          label: 'Appointment Held',   color: C.blue  },
+  { key: 'no_show',                   label: 'No Show',            color: C.red   },
+  { key: 'appointment_cancelled',     label: 'Appt Cancelled',     color: '#64748b'},
+  { key: 'offer_made',                label: 'Offer Made',         color: C.blue  },
+  { key: 'rejected_offer',            label: 'Offer Rejected',     color: C.red   },
+  { key: 'contract_sent',             label: 'Contract Sent',      color: C.blue  },
+  { key: 'contract_rejected',         label: 'Contract Rejected',  color: C.red   },
+  { key: 'contract_signed',           label: 'Contract Signed',    color: C.blue  },
+  { key: 'closed_deal',               label: 'Closed Deal',        color: C.green },
+  { key: 'cancelled_deal',            label: 'Cancelled Deal',     color: C.red   },
 ]
-
-const DROPOFFS: Record<string, { key: string; label: string; color: string }[]> = {
-  appointment_set: [
-    { key: 'live_transfer_successful',   label: 'Live Transfer ✓', color: C.green },
-    { key: 'live_transfer_unsuccessful', label: 'Live Transfer ✗', color: C.red   },
-  ],
-  appointment_held: [
-    { key: 'no_show',               label: 'No Show',        color: C.red     },
-    { key: 'appointment_cancelled', label: 'Appt Cancelled', color: '#64748b' },
-  ],
-  offer_made: [
-    { key: 'rejected_offer', label: 'Offer Rejected', color: C.red },
-  ],
-  contract_sent: [
-    { key: 'contract_rejected', label: 'Contract Rejected', color: C.red },
-  ],
-  closed_deal: [
-    { key: 'cancelled_deal', label: 'Cancelled Deal', color: C.red },
-  ],
-}
 
 // ── Key ratios ────────────────────────────────────────────────────────────────
 
 const KEY_RATIOS = [
-  { from: 'lead',             to: 'appointment_set',  label: 'Lead to Appt Set'   },
-  { from: 'appointment_set',  to: 'appointment_held', label: 'Appt Set to Held'   },
-  { from: 'appointment_held', to: 'offer_made',       label: 'Held to Offer'      },
-  { from: 'offer_made',       to: 'contract_sent',    label: 'Offer to Contract'  },
-  { from: 'contract_sent',    to: 'contract_signed',  label: 'Sent to Signed'     },
-  { from: 'contract_signed',  to: 'closed_deal',      label: 'Signed to Closed'   },
+  { from: 'lead',             to: 'appointment_set',  label: 'Lead to Appt Set'  },
+  { from: 'appointment_set',  to: 'appointment_held', label: 'Appt Set to Held'  },
+  { from: 'appointment_held', to: 'offer_made',       label: 'Held to Offer'     },
+  { from: 'offer_made',       to: 'contract_signed',  label: 'Offer to Signed'   },
+  { from: 'contract_signed',  to: 'closed_deal',      label: 'Signed to Closed'  },
 ]
 
 // ── Full conversion matrix ────────────────────────────────────────────────────
@@ -215,17 +201,25 @@ const MATRIX_ROWS: { key: string; label: string; valid: Set<string> }[] = [
 // ── Speed to KPI config — all forward pairs ───────────────────────────────────
 
 const FUNNEL_STAGES = [
-  { key: 'lead',             label: 'Lead'             },
-  { key: 'lead_assigned',    label: 'Lead Assigned'    },
-  { key: 'appointment_set',  label: 'Appt Set'         },
-  { key: 'appointment_held', label: 'Appt Held'        },
-  { key: 'offer_made',       label: 'Offer Made'       },
-  { key: 'contract_sent',    label: 'Contract Sent'    },
-  { key: 'contract_signed',  label: 'Contract Signed'  },
-  { key: 'closed_deal',      label: 'Closed Deal'      },
+  { key: 'lead',                     label: 'Lead'             },
+  { key: 'lead_assigned',            label: 'Lead Assigned'    },
+  { key: 'live_transfer_successful', label: 'Live Transfer'    },
+  { key: 'appointment_set',          label: 'Appt Set'         },
+  { key: 'appointment_held',         label: 'Appt Held'        },
+  { key: 'offer_made',               label: 'Offer Made'       },
+  { key: 'contract_sent',            label: 'Contract Sent'    },
+  { key: 'contract_signed',          label: 'Contract Signed'  },
+  { key: 'closed_deal',              label: 'Closed Deal'      },
 ]
 
-const FROM_COLORS = ['#7c3aed', C.blue, '#0891b2', C.yellow, '#f97316', '#10b981', C.green]
+const FROM_COLORS = ['#7c3aed', C.blue, '#06b6d4', '#0891b2', C.yellow, '#f97316', '#10b981', C.green]
+
+const DEFAULT_SPEED_KEYS = new Set([
+  'lead→appointment_set',
+  'lead→offer_made',
+  'lead→contract_signed',
+  'offer_made→contract_signed',
+])
 
 const SPEED_STEPS = FUNNEL_STAGES.flatMap((from, i) =>
   FUNNEL_STAGES.slice(i + 1).map(to => ({
@@ -250,7 +244,7 @@ export default function AcqFunnelClient({ kpiEvents, callLogs, smsLogs, reps, sp
   const [selectedRep,   setSelectedRep]   = useState<string | null>(null)
   const [leadSource,    setLeadSource]    = useState('')
   const [netKpi,        setNetKpi]        = useState(false)
-  const [hoveredSmsDay, setHoveredSmsDay] = useState<string | null>(null)
+  const [showAllSpeed,  setShowAllSpeed]  = useState(false)
 
   // User id → full name map (for call/sms log attribution)
   const userIdToName = useMemo(() =>
@@ -302,11 +296,7 @@ export default function AcqFunnelClient({ kpiEvents, callLogs, smsLogs, reps, sp
 
   // Stage counts (unique contacts per kpi_name)
   const counts = useMemo(() => {
-    const allKeys = [
-      ...MAIN_STAGES.map(s => s.key),
-      ...Object.values(DROPOFFS).flat().map(d => d.key),
-    ]
-    return Object.fromEntries(allKeys.map(k => [k, uniqueAt(filtered, k)]))
+    return Object.fromEntries(PIPELINE_ROWS.map(r => [r.key, uniqueAt(filtered, r.key)]))
   }, [filtered])
 
   const leadCount   = Math.max(counts['lead'] ?? 0, 1)
@@ -331,6 +321,11 @@ export default function AcqFunnelClient({ kpiEvents, callLogs, smsLogs, reps, sp
     return result
   }, [filtered])
 
+  // Only acq/fus reps are shown in the breakdown table
+  const acqFusNames = useMemo(() =>
+    new Set(reps.filter(r => r.agent_type === 'acq' || r.agent_type === 'fus').map(r => r.full_name))
+  , [reps])
+
   // Rep breakdown
   const repRows = useMemo(() => {
     type R = { leads: Set<string>; apptSet: Set<string>; apptHeld: Set<string>; offers: Set<string>; signed: Set<string>; closed: Set<string> }
@@ -341,6 +336,7 @@ export default function AcqFunnelClient({ kpiEvents, callLogs, smsLogs, reps, sp
     const map = new Map<string, R>()
     for (const e of filtered) {
       const name = getRepName(e)
+      if (!acqFusNames.has(name)) continue
       if (e.kpi_name === 'lead')             ensure(map, name).leads.add(e.contact_id)
       if (e.kpi_name === 'appointment_set') {
         const acqName = e.acq_manager ?? name
@@ -360,7 +356,7 @@ export default function AcqFunnelClient({ kpiEvents, callLogs, smsLogs, reps, sp
         conv: d.leads.size > 0 ? (d.closed.size / d.leads.size * 100).toFixed(1) + '%' : '0%',
       }))
       .sort((a, b) => b.closed - a.closed || b.leads - a.leads)
-  }, [filtered])
+  }, [filtered, acqFusNames])
 
   // Call performance metrics per rep
   const perfRows = useMemo(() => {
@@ -441,6 +437,78 @@ export default function AcqFunnelClient({ kpiEvents, callLogs, smsLogs, reps, sp
     return { outbound, inbound, total: outbound + inbound, uniqueContacts: contacts.size, days }
   }, [smsLogs, period, customFrom, customTo])
 
+  // Contact rate — leads that have any call or SMS activity
+  const contactRate = useMemo(() => {
+    const { from, to } = periodBounds(period, customFrom, customTo)
+
+    // All contact_ids with any call or SMS activity in the period
+    const contacted = new Set<string>()
+    for (const c of callLogs) {
+      if (!c.contact_id) continue
+      const d = new Date(c.occurred_at)
+      if (from && d < from) continue
+      if (to   && d > to)   continue
+      contacted.add(c.contact_id)
+    }
+    for (const s of smsLogs) {
+      if (!s.contact_id) continue
+      const d = new Date(s.occurred_at)
+      if (from && d < from) continue
+      if (to   && d > to)   continue
+      contacted.add(s.contact_id)
+    }
+
+    // Leads in the filtered set
+    const leadContactIds = new Set(filtered.filter(e => e.kpi_name === 'lead').map(e => e.contact_id))
+    const total = leadContactIds.size
+    if (total === 0) return { rate: 0, contacted: 0, total: 0 }
+
+    let contactedLeads = 0
+    for (const id of leadContactIds) {
+      if (contacted.has(id)) contactedLeads++
+    }
+
+    return { rate: (contactedLeads / total) * 100, contacted: contactedLeads, total }
+  }, [filtered, callLogs, smsLogs, period, customFrom, customTo])
+
+  // Speed to first contact — outbound only, time from lead arrival to first outbound touch
+  const speedToFirstContact = useMemo(() => {
+    // Build map: contact_id → earliest outbound occurred_at (ms)
+    const firstOutbound = new Map<string, number>()
+    for (const c of callLogs) {
+      if (!c.contact_id || c.direction !== 'outbound') continue
+      const t = new Date(c.occurred_at).getTime()
+      const prev = firstOutbound.get(c.contact_id)
+      if (prev === undefined || t < prev) firstOutbound.set(c.contact_id, t)
+    }
+    for (const s of smsLogs) {
+      if (!s.contact_id || s.direction !== 'outbound') continue
+      const t = new Date(s.occurred_at).getTime()
+      const prev = firstOutbound.get(s.contact_id)
+      if (prev === undefined || t < prev) firstOutbound.set(s.contact_id, t)
+    }
+
+    // For each lead in filtered, compute delta to first outbound after lead arrived
+    const deltas: number[] = []
+    for (const e of filtered) {
+      if (e.kpi_name !== 'lead') continue
+      const leadTime = new Date(e.occurred_at).getTime()
+      const outboundTime = firstOutbound.get(e.contact_id)
+      if (outboundTime === undefined || outboundTime < leadTime) continue
+      deltas.push((outboundTime - leadTime) / 3600000) // ms → hours
+    }
+
+    if (deltas.length === 0) return { avgHours: null, medHours: null, count: 0, total: new Set(filtered.filter(e => e.kpi_name === 'lead').map(e => e.contact_id)).size }
+
+    const avg = deltas.reduce((a, b) => a + b, 0) / deltas.length
+    const sorted = [...deltas].sort((a, b) => a - b)
+    const mid = Math.floor(sorted.length / 2)
+    const med = sorted.length % 2 !== 0 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
+
+    return { avgHours: avg, medHours: med, count: deltas.length, total: new Set(filtered.filter(e => e.kpi_name === 'lead').map(e => e.contact_id)).size }
+  }, [filtered, callLogs, smsLogs])
+
+
   // Per-agent KPI matrix
   const agentKpiMatrix = useMemo(() => {
     const result = new Map<string, Map<string, number>>()
@@ -519,8 +587,8 @@ export default function AcqFunnelClient({ kpiEvents, callLogs, smsLogs, reps, sp
   const qualBySourceAgent = useMemo(() => {
     const map = new Map<string, Map<string, Map<string, number>>>()
     for (const e of leadEvents) {
+      const agent = e.acq_manager ?? getRepName(e)
       const src = e.lead_source ?? 'Unknown'
-      const agent = getRepName(e)
       if (!map.has(src)) map.set(src, new Map())
       const agents = map.get(src)!
       if (!agents.has(agent)) agents.set(agent, new Map())
@@ -588,13 +656,13 @@ export default function AcqFunnelClient({ kpiEvents, callLogs, smsLogs, reps, sp
   const bd = C.border
 
   return (
-    <div style={{ padding: '32px 36px', minHeight: '100vh' }}>
+    <div style={{ padding: '32px 36px', minHeight: '100vh', background: `radial-gradient(ellipse 80% 40% at 50% 0%, rgba(48,125,192,0.08) 0%, transparent 60%)` }}>
 
       {/* ── Header ──────────────────────────────────────────────── */}
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 24, flexWrap: 'wrap', gap: 16 }}>
         <div>
-          <h1 style={{ fontSize: 24, fontWeight: 700, color: C.white, margin: 0 }}>ACQ Funnel</h1>
-          <p style={{ fontSize: 13, color: C.mutedText, margin: '4px 0 0' }}>Acquisition pipeline, contact-level conversion tracking</p>
+          <h1 style={{ fontSize: 26, fontWeight: 800, margin: 0, background: `linear-gradient(90deg, ${C.white} 0%, ${C.blue} 100%)`, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', letterSpacing: '-0.02em' }}>ACQ Funnel</h1>
+          <p style={{ fontSize: 13, color: C.mutedText, margin: '4px 0 0', letterSpacing: '0.01em' }}>Acquisition pipeline · contact-level conversion tracking</p>
         </div>
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', gap: 3, background: 'rgba(255,255,255,0.05)', borderRadius: 8, padding: 3 }}>
@@ -628,11 +696,13 @@ export default function AcqFunnelClient({ kpiEvents, callLogs, smsLogs, reps, sp
               key={rep ?? '__all'}
               onClick={() => setSelectedRep(rep)}
               style={{
-                padding: '6px 14px', fontSize: 12, fontWeight: 600, borderRadius: 8,
-                border: `1px solid ${active ? C.blue : 'rgba(255,255,255,0.1)'}`,
-                background: active ? 'rgba(48,125,192,0.18)' : 'transparent',
-                color: active ? C.blue : C.mutedText,
+                padding: '6px 16px', fontSize: 11, fontWeight: 700, borderRadius: 20,
+                border: `1px solid ${active ? C.blue : 'rgba(255,255,255,0.08)'}`,
+                background: active ? `linear-gradient(135deg, rgba(48,125,192,0.25), rgba(48,125,192,0.1))` : 'rgba(255,255,255,0.03)',
+                color: active ? C.white : C.mutedText,
                 cursor: 'pointer', transition: 'all 0.15s',
+                boxShadow: active ? `0 0 12px rgba(48,125,192,0.4), inset 0 1px 0 rgba(255,255,255,0.1)` : 'none',
+                letterSpacing: '0.03em', textTransform: 'uppercase' as const,
               }}
             >
               {rep ?? 'All Reps'}
@@ -642,48 +712,197 @@ export default function AcqFunnelClient({ kpiEvents, callLogs, smsLogs, reps, sp
       </div>
 
       {/* ── Summary stat cards ───────────────────────────────────── */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16, marginBottom: 24 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 16, marginBottom: 24 }}>
         {[
-          { label: 'Total Leads',      value: counts['lead'] ?? 0,            sub: 'in period'                                               },
-          { label: 'Appts Set',        value: counts['appointment_set'] ?? 0, sub: pct(counts['appointment_set'] ?? 0, leadCount) + ' of leads' },
-          { label: 'Contracts Signed', value: counts['contract_signed'] ?? 0, sub: pct(counts['contract_signed'] ?? 0, leadCount) + ' of leads' },
-          { label: 'Closed Deals',     value: counts['closed_deal'] ?? 0,     sub: pct(counts['closed_deal'] ?? 0, leadCount) + ' of leads'    },
+          { label: 'Total Leads',      value: counts['lead'] ?? 0,            sub: 'in period',                                                 accent: C.blue  },
+          { label: 'Appts Set',        value: counts['appointment_set'] ?? 0, sub: pct(counts['appointment_set'] ?? 0, leadCount) + ' of leads', accent: C.blue  },
+          { label: 'Contracts Signed', value: counts['contract_signed'] ?? 0, sub: pct(counts['contract_signed'] ?? 0, leadCount) + ' of leads', accent: C.green },
+          { label: 'Closed Deals',     value: counts['closed_deal'] ?? 0,     sub: pct(counts['closed_deal'] ?? 0, leadCount) + ' of leads',     accent: C.green },
         ].map(card => (
-          <div key={card.label} style={{ background: C.card, border: `1px solid ${bd}`, borderRadius: 12, padding: '16px 20px' }}>
-            <div style={{ fontSize: 11, color: C.mutedText, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 8 }}>
+          <div key={card.label} style={{
+            background: `linear-gradient(160deg, ${card.accent}14 0%, ${C.card} 60%)`,
+            border: `1px solid ${card.accent}30`,
+            borderTop: `2px solid ${card.accent}`,
+            borderRadius: 12,
+            padding: '16px 20px',
+            boxShadow: `0 0 20px ${card.accent}10, inset 0 1px 0 ${card.accent}20`,
+          }}>
+            <div style={{ fontSize: 10, color: card.accent, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 10, opacity: 0.85 }}>
               {card.label}
             </div>
-            <div style={{ fontSize: 30, fontWeight: 700, color: C.white, lineHeight: 1, marginBottom: 4 }}>{card.value}</div>
-            <div style={{ fontSize: 12, color: C.bodyText }}>{card.sub}</div>
+            <div style={{ fontSize: 32, fontWeight: 800, color: C.white, lineHeight: 1, marginBottom: 5, letterSpacing: '-0.02em', textShadow: `0 0 20px ${card.accent}60` }}>{card.value}</div>
+            <div style={{ fontSize: 11, color: C.mutedText }}>{card.sub}</div>
           </div>
         ))}
+        {/* Contact Rate card */}
+        {(() => {
+          const goal = speedGoals['contact_rate']
+          const metGoal = goal != null && contactRate.rate >= goal
+          const missedGoal = goal != null && contactRate.rate < goal
+          const valueColor = goal != null ? (metGoal ? C.green : C.red) : ratioColor(contactRate.rate)
+          return (
+            <div style={{ background: C.card, border: `1px solid ${missedGoal ? 'rgba(237,31,36,0.3)' : metGoal ? 'rgba(67,183,73,0.3)' : bd}`, borderRadius: 12, padding: '16px 20px' }}>
+              <div style={{ fontSize: 11, color: C.mutedText, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 8 }}>Contact Rate</div>
+              <div style={{ fontSize: 30, fontWeight: 700, color: valueColor, lineHeight: 1, marginBottom: 4 }}>
+                {contactRate.rate.toFixed(1)}%
+              </div>
+              <div style={{ fontSize: 12, color: C.bodyText }}>
+                {contactRate.contacted}/{contactRate.total} leads contacted
+              </div>
+              {goal != null && (
+                <div style={{ fontSize: 10, color: metGoal ? C.green : C.red, marginTop: 4, fontWeight: 600 }}>
+                  {metGoal ? `✓ goal ${goal}%` : `✗ goal ${goal}%`}
+                </div>
+              )}
+            </div>
+          )
+        })()}
+
+        {/* Speed to First Contact card */}
+        {(() => {
+          const goal = speedGoals['speed_to_first_contact']
+          const avg  = speedToFirstContact.avgHours
+          const metGoal    = goal != null && avg != null && avg <= goal
+          const missedGoal = goal != null && avg != null && avg > goal
+          const valueColor = avg != null ? speedColor(avg, goal) : C.dimText
+          return (
+            <div style={{ background: C.card, border: `1px solid ${missedGoal ? 'rgba(237,31,36,0.3)' : metGoal ? 'rgba(67,183,73,0.3)' : bd}`, borderRadius: 12, padding: '16px 20px' }}>
+              <div style={{ fontSize: 11, color: C.mutedText, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 8 }}>Speed to Lead</div>
+              {avg != null ? (
+                <>
+                  <div style={{ fontSize: 30, fontWeight: 700, color: valueColor, lineHeight: 1, marginBottom: 4 }}>
+                    {fmtHours(avg)}
+                  </div>
+                  <div style={{ fontSize: 12, color: C.bodyText }}>
+                    avg · med {fmtHours(speedToFirstContact.medHours!)} · {speedToFirstContact.count}/{speedToFirstContact.total} leads
+                  </div>
+                  {goal != null && (
+                    <div style={{ fontSize: 10, color: metGoal ? C.green : C.red, marginTop: 4, fontWeight: 600 }}>
+                      {metGoal ? `✓ goal ${fmtHours(goal)}` : `✗ goal ${fmtHours(goal)}`}
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  <div style={{ fontSize: 30, fontWeight: 700, color: C.dimText, lineHeight: 1, marginBottom: 4 }}>—</div>
+                  <div style={{ fontSize: 12, color: C.dimText }}>no outbound activity</div>
+                </>
+              )}
+            </div>
+          )
+        })()}
       </div>
 
       {/* ── Speed to KPI ─────────────────────────────────────────── */}
-      <div style={{ background: C.card, border: `1px solid ${bd}`, borderRadius: 14, overflow: 'hidden', marginBottom: 24 }}>
+      <div style={{ background: C.card, border: `1px solid ${bd}`, borderLeft: `3px solid ${C.blue}`, borderRadius: 14, overflow: 'hidden', marginBottom: 24, boxShadow: `0 0 40px rgba(48,125,192,0.05)` }}>
         {/* header */}
         <div style={{ padding: '18px 24px', borderBottom: `1px solid ${bd}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div>
-            <div style={{ fontSize: 14, fontWeight: 700, color: C.white }}>Speed to KPI</div>
-            <div style={{ fontSize: 11, color: C.dimText, marginTop: 3 }}>Avg time between every forward stage pair — faster is better</div>
+            <div style={{ fontSize: 13, fontWeight: 800, color: C.white, textTransform: 'uppercase', letterSpacing: '0.08em', display: 'flex', alignItems: 'center', gap: 10 }}>
+              <span style={{ display: 'inline-block', width: 6, height: 6, borderRadius: '50%', background: C.blue, boxShadow: `0 0 8px ${C.blue}` }} />
+              Speed to KPI
+            </div>
+            <div style={{ fontSize: 11, color: C.dimText, marginTop: 4 }}>Avg time between stage pairs — faster is better</div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-              <div style={{ width: 7, height: 7, borderRadius: '50%', background: C.green }} />
-              <span style={{ fontSize: 11, color: C.dimText }}>On Track</span>
+              <div style={{ width: 6, height: 6, borderRadius: '50%', background: C.green, boxShadow: `0 0 6px ${C.green}` }} />
+              <span style={{ fontSize: 10, color: C.dimText, textTransform: 'uppercase', letterSpacing: '0.05em' }}>On Track</span>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-              <div style={{ width: 7, height: 7, borderRadius: '50%', background: C.red }} />
-              <span style={{ fontSize: 11, color: C.dimText }}>Behind Goal</span>
+              <div style={{ width: 6, height: 6, borderRadius: '50%', background: C.red, boxShadow: `0 0 6px ${C.red}` }} />
+              <span style={{ fontSize: 10, color: C.dimText, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Behind</span>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-              <div style={{ width: 7, height: 7, borderRadius: '50%', background: 'rgba(255,255,255,0.2)' }} />
-              <span style={{ fontSize: 11, color: C.dimText }}>No Goal</span>
-            </div>
+            <button
+              onClick={() => setShowAllSpeed(v => !v)}
+              style={{
+                background: showAllSpeed ? `linear-gradient(135deg, rgba(48,125,192,0.3), rgba(48,125,192,0.1))` : 'rgba(255,255,255,0.04)',
+                border: `1px solid ${showAllSpeed ? 'rgba(48,125,192,0.5)' : 'rgba(255,255,255,0.1)'}`,
+                borderRadius: 20, color: showAllSpeed ? C.white : C.dimText,
+                fontSize: 11, fontWeight: 700, padding: '6px 16px', cursor: 'pointer',
+                transition: 'all 0.15s', letterSpacing: '0.05em', textTransform: 'uppercase' as const,
+                boxShadow: showAllSpeed ? `0 0 14px rgba(48,125,192,0.4)` : 'none',
+              }}
+            >
+              {showAllSpeed ? 'Show Less' : 'Show All'}
+            </button>
           </div>
         </div>
 
-        {/* groups */}
+        {/* default: single flat row of key paths */}
+        {!showAllSpeed && (
+          <div style={{ padding: '20px 24px', display: 'flex', gap: 12, overflowX: 'auto', paddingBottom: 26 }}>
+            {speedData.filter(s => DEFAULT_SPEED_KEYS.has(s.key)).map(step => {
+              const fromIdx  = FUNNEL_STAGES.findIndex(f => f.key === step.fromKey)
+              const groupColor = FROM_COLORS[fromIdx] ?? C.blue
+              const hasData  = step.avgHours != null && step.count > 0
+              const goalH    = speedGoals[step.key]
+              const avgColor = hasData ? speedColor(step.avgHours!, goalH) : C.dimText
+              const medColor = hasData ? speedColor(step.medHours!, goalH) : C.dimText
+              const onTrack  = hasData && goalH ? step.avgHours! <= goalH : null
+              return (
+                <div key={step.key} style={{
+                  background: hasData ? `linear-gradient(160deg, ${groupColor}18 0%, ${C.card} 60%)` : 'rgba(255,255,255,0.02)',
+                  border: `1px solid ${hasData ? `${groupColor}35` : 'rgba(255,255,255,0.05)'}`,
+                  borderRadius: 14, padding: '16px 18px', minWidth: 200, flex: 1,
+                  position: 'relative', overflow: 'hidden',
+                  boxShadow: hasData ? `0 0 24px ${groupColor}12` : 'none',
+                }}>
+                  <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2, background: hasData ? `linear-gradient(90deg, ${groupColor}, ${groupColor}33)` : `rgba(255,255,255,0.05)` }} />
+                  <div style={{ fontSize: 9, fontWeight: 700, color: hasData ? groupColor : C.dimText, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10, marginTop: 2, opacity: 0.9 }}>{step.label}</div>
+                  {hasData ? (
+                    <>
+                      <div style={{ marginBottom: 10 }}>
+                        <div style={{ fontSize: 9, color: C.dimText, letterSpacing: '0.07em', marginBottom: 4, textTransform: 'uppercase' }}>Avg</div>
+                        <div style={{ fontSize: 28, fontWeight: 800, color: avgColor, lineHeight: 1, letterSpacing: '-0.02em', textShadow: `0 0 20px ${avgColor}70` }}>{fmtHours(step.avgHours!)}</div>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12, padding: '6px 10px', background: 'rgba(255,255,255,0.04)', borderRadius: 8, border: '1px solid rgba(255,255,255,0.05)' }}>
+                        <div>
+                          <div style={{ fontSize: 9, color: C.dimText, marginBottom: 2, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Median</div>
+                          <div style={{ fontSize: 13, fontWeight: 700, color: medColor, textShadow: `0 0 10px ${medColor}50` }}>{fmtHours(step.medHours!)}</div>
+                        </div>
+                        <div style={{ textAlign: 'right' }}>
+                          <div style={{ fontSize: 9, color: C.dimText, marginBottom: 2, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Contacts</div>
+                          <div style={{ fontSize: 13, fontWeight: 700, color: C.mutedText }}>{step.count}</div>
+                        </div>
+                      </div>
+                      {goalH ? (() => {
+                        const barColor = onTrack ? C.green : C.red
+                        const fillPct  = Math.min((step.avgHours! / (goalH * 1.5)) * 100, 100)
+                        const goalPct  = Math.min((goalH / (goalH * 1.5)) * 100, 100)
+                        return (
+                          <div>
+                            <div style={{ height: 5, background: 'rgba(255,255,255,0.06)', borderRadius: 3, position: 'relative' }}>
+                              <div style={{ width: `${fillPct}%`, height: '100%', background: `linear-gradient(90deg, ${barColor}, ${barColor}77)`, borderRadius: 3, boxShadow: `0 0 8px ${barColor}60` }} />
+                              <div style={{ position: 'absolute', top: -3, left: `${goalPct}%`, width: 2, height: 11, background: 'rgba(255,255,255,0.6)', borderRadius: 1, transform: 'translateX(-50%)', boxShadow: '0 0 4px rgba(255,255,255,0.4)' }} />
+                            </div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 5 }}>
+                              <span style={{ fontSize: 9, fontWeight: 700, color: barColor, textShadow: `0 0 8px ${barColor}70` }}>{onTrack ? '✓ On Track' : '✗ Behind'}</span>
+                              <span style={{ fontSize: 9, color: C.dimText }}>Goal {fmtHours(goalH)}</span>
+                            </div>
+                          </div>
+                        )
+                      })() : (
+                        <div>
+                          <div style={{ height: 5, background: 'rgba(255,255,255,0.05)', borderRadius: 3 }} />
+                          <div style={{ marginTop: 4, fontSize: 9, color: 'rgba(255,255,255,0.18)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>No goal set</div>
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '20px 0', gap: 6 }}>
+                      <div style={{ fontSize: 22, color: 'rgba(255,255,255,0.08)' }}>—</div>
+                      <div style={{ fontSize: 10, color: C.dimText, textTransform: 'uppercase', letterSpacing: '0.07em' }}>No data</div>
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
+
+        {/* show all: grouped by from-stage */}
+        {showAllSpeed && (
         <div style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: 0 }}>
           {FUNNEL_STAGES.slice(0, -1).map((fromStage, fromIdx) => {
             const groupSteps = speedData.filter(s => s.fromKey === fromStage.key)
@@ -691,23 +910,24 @@ export default function AcqFunnelClient({ kpiEvents, callLogs, smsLogs, reps, sp
             const groupColor = FROM_COLORS[fromIdx] ?? C.blue
             const hasAnyData = groupSteps.some(s => s.avgHours != null && s.count > 0)
             return (
-              <div key={fromStage.key} style={{ borderBottom: fromIdx < FUNNEL_STAGES.length - 2 ? `1px solid rgba(255,255,255,0.04)` : undefined, paddingBottom: 20, marginBottom: 20 }}>
+              <div key={fromStage.key} style={{ borderBottom: fromIdx < FUNNEL_STAGES.length - 2 ? `1px solid rgba(255,255,255,0.04)` : undefined, paddingBottom: 24, marginBottom: 24 }}>
                 {/* group header */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
-                  <div style={{ width: 28, height: 28, borderRadius: 8, background: `${groupColor}18`, border: `1px solid ${groupColor}35`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                    <span style={{ fontSize: 11, fontWeight: 800, color: groupColor }}>{fromIdx + 1}</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+                  <div style={{ width: 32, height: 32, borderRadius: 10, background: `linear-gradient(135deg, ${groupColor}30, ${groupColor}10)`, border: `1px solid ${groupColor}50`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, boxShadow: `0 0 12px ${groupColor}25` }}>
+                    <span style={{ fontSize: 12, fontWeight: 800, color: groupColor, textShadow: `0 0 8px ${groupColor}` }}>{fromIdx + 1}</span>
                   </div>
-                  <div>
-                    <span style={{ fontSize: 13, fontWeight: 700, color: C.white }}>{fromStage.label}</span>
-                    <span style={{ fontSize: 11, color: C.dimText, marginLeft: 8 }}>→ {groupSteps.length} forward {groupSteps.length === 1 ? 'path' : 'paths'}</span>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <span style={{ fontSize: 13, fontWeight: 800, color: C.white, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{fromStage.label}</span>
+                      <span style={{ fontSize: 10, color: groupColor, background: `${groupColor}18`, border: `1px solid ${groupColor}30`, borderRadius: 10, padding: '2px 8px', fontWeight: 700 }}>{groupSteps.length} {groupSteps.length === 1 ? 'path' : 'paths'}</span>
+                      {!hasAnyData && <span style={{ fontSize: 10, color: C.dimText, background: 'rgba(255,255,255,0.04)', borderRadius: 8, padding: '2px 8px' }}>No data yet</span>}
+                    </div>
+                    <div style={{ marginTop: 6, height: 1, background: `linear-gradient(90deg, ${groupColor}40, transparent)` }} />
                   </div>
-                  {!hasAnyData && (
-                    <span style={{ marginLeft: 'auto', fontSize: 10, color: C.dimText, background: 'rgba(255,255,255,0.05)', borderRadius: 5, padding: '2px 8px' }}>No data yet</span>
-                  )}
                 </div>
 
-                {/* cards row */}
-                <div style={{ display: 'flex', gap: 10, overflowX: 'auto', paddingBottom: 6 }}>
+                {/* cards grid */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 12 }}>
                   {groupSteps.map(step => {
                     const hasData  = step.avgHours != null && step.count > 0
                     const goalH    = speedGoals[step.key]
@@ -716,21 +936,20 @@ export default function AcqFunnelClient({ kpiEvents, callLogs, smsLogs, reps, sp
                     const onTrack  = hasData && goalH ? step.avgHours! <= goalH : null
                     return (
                       <div key={step.key} style={{
-                        background: hasData ? `${groupColor}08` : 'rgba(255,255,255,0.02)',
-                        border: `1px solid ${hasData ? `${groupColor}22` : 'rgba(255,255,255,0.05)'}`,
-                        borderRadius: 12,
-                        padding: '14px 16px',
-                        minWidth: 158,
-                        flexShrink: 0,
+                        background: hasData ? `linear-gradient(160deg, ${groupColor}18 0%, ${C.card} 65%)` : 'rgba(255,255,255,0.02)',
+                        border: `1px solid ${hasData ? `${groupColor}35` : 'rgba(255,255,255,0.05)'}`,
+                        borderRadius: 14,
+                        padding: '16px 16px',
                         position: 'relative',
                         overflow: 'hidden',
-                        transition: 'border-color 0.15s',
+                        boxShadow: hasData ? `0 0 20px ${groupColor}10` : 'none',
+                        transition: 'box-shadow 0.2s',
                       }}>
                         {/* top accent */}
-                        <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 3, background: hasData ? `linear-gradient(90deg, ${groupColor}, ${groupColor}44)` : `rgba(255,255,255,0.05)`, borderRadius: '12px 12px 0 0' }} />
+                        <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2, background: hasData ? `linear-gradient(90deg, ${groupColor}, ${groupColor}33)` : `rgba(255,255,255,0.04)` }} />
 
                         {/* to-label */}
-                        <div style={{ fontSize: 10, fontWeight: 700, color: hasData ? groupColor : C.dimText, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 10, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        <div style={{ fontSize: 9, fontWeight: 700, color: hasData ? groupColor : C.dimText, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 10, marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', opacity: 0.9 }}>
                           → {step.toLabel}
                         </div>
 
@@ -738,18 +957,18 @@ export default function AcqFunnelClient({ kpiEvents, callLogs, smsLogs, reps, sp
                           <>
                             {/* avg big */}
                             <div style={{ marginBottom: 10 }}>
-                              <div style={{ fontSize: 9, color: C.dimText, letterSpacing: '0.05em', marginBottom: 3 }}>AVG</div>
-                              <div style={{ fontSize: 24, fontWeight: 800, color: avgColor, lineHeight: 1 }}>{fmtHours(step.avgHours!)}</div>
+                              <div style={{ fontSize: 9, color: C.dimText, letterSpacing: '0.07em', marginBottom: 4, textTransform: 'uppercase' }}>Avg</div>
+                              <div style={{ fontSize: 26, fontWeight: 800, color: avgColor, lineHeight: 1, letterSpacing: '-0.02em', textShadow: `0 0 20px ${avgColor}70` }}>{fmtHours(step.avgHours!)}</div>
                             </div>
 
                             {/* median + contacts row */}
-                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10, padding: '6px 8px', background: 'rgba(255,255,255,0.03)', borderRadius: 7 }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12, padding: '6px 10px', background: 'rgba(255,255,255,0.04)', borderRadius: 8, border: '1px solid rgba(255,255,255,0.05)' }}>
                               <div>
-                                <div style={{ fontSize: 9, color: C.dimText, marginBottom: 2 }}>Median</div>
-                                <div style={{ fontSize: 12, fontWeight: 700, color: medColor }}>{fmtHours(step.medHours!)}</div>
+                                <div style={{ fontSize: 9, color: C.dimText, marginBottom: 2, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Median</div>
+                                <div style={{ fontSize: 12, fontWeight: 700, color: medColor, textShadow: `0 0 8px ${medColor}50` }}>{fmtHours(step.medHours!)}</div>
                               </div>
                               <div style={{ textAlign: 'right' }}>
-                                <div style={{ fontSize: 9, color: C.dimText, marginBottom: 2 }}>Contacts</div>
+                                <div style={{ fontSize: 9, color: C.dimText, marginBottom: 2, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Contacts</div>
                                 <div style={{ fontSize: 12, fontWeight: 700, color: C.mutedText }}>{step.count}</div>
                               </div>
                             </div>
@@ -762,11 +981,11 @@ export default function AcqFunnelClient({ kpiEvents, callLogs, smsLogs, reps, sp
                               return (
                                 <div>
                                   <div style={{ height: 5, background: 'rgba(255,255,255,0.06)', borderRadius: 3, position: 'relative' }}>
-                                    <div style={{ width: `${fillPct}%`, height: '100%', background: `linear-gradient(90deg, ${barColor}, ${barColor}77)`, borderRadius: 3, transition: 'width 0.5s ease' }} />
-                                    <div style={{ position: 'absolute', top: -3, left: `${goalPct}%`, width: 2, height: 11, background: 'rgba(255,255,255,0.5)', borderRadius: 1, transform: 'translateX(-50%)' }} />
+                                    <div style={{ width: `${fillPct}%`, height: '100%', background: `linear-gradient(90deg, ${barColor}, ${barColor}77)`, borderRadius: 3, boxShadow: `0 0 8px ${barColor}60`, transition: 'width 0.5s ease' }} />
+                                    <div style={{ position: 'absolute', top: -3, left: `${goalPct}%`, width: 2, height: 11, background: 'rgba(255,255,255,0.6)', borderRadius: 1, transform: 'translateX(-50%)', boxShadow: '0 0 4px rgba(255,255,255,0.4)' }} />
                                   </div>
-                                  <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4 }}>
-                                    <span style={{ fontSize: 9, fontWeight: 700, color: barColor }}>{onTrack ? '✓ On Track' : '✗ Behind'}</span>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 5 }}>
+                                    <span style={{ fontSize: 9, fontWeight: 700, color: barColor, textShadow: `0 0 8px ${barColor}70` }}>{onTrack ? '✓ On Track' : '✗ Behind'}</span>
                                     <span style={{ fontSize: 9, color: C.dimText }}>Goal {fmtHours(goalH)}</span>
                                   </div>
                                 </div>
@@ -774,7 +993,7 @@ export default function AcqFunnelClient({ kpiEvents, callLogs, smsLogs, reps, sp
                             })() : (
                               <div>
                                 <div style={{ height: 5, background: 'rgba(255,255,255,0.05)', borderRadius: 3 }} />
-                                <div style={{ marginTop: 4, fontSize: 9, color: 'rgba(255,255,255,0.2)' }}>No goal set</div>
+                                <div style={{ marginTop: 4, fontSize: 9, color: 'rgba(255,255,255,0.18)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>No goal set</div>
                               </div>
                             )}
                           </>
@@ -792,48 +1011,34 @@ export default function AcqFunnelClient({ kpiEvents, callLogs, smsLogs, reps, sp
             )
           })}
         </div>
+        )}
       </div>
 
       {/* ── Pipeline Funnel ──────────────────────────────────────── */}
-      <div style={{ background: C.card, border: `1px solid ${bd}`, borderRadius: 14, padding: '24px 28px', marginBottom: 24 }}>
-        <div style={{ fontSize: 14, fontWeight: 700, color: C.white, marginBottom: 24 }}>Pipeline Funnel</div>
-        {MAIN_STAGES.map((stage, i) => {
-          const count   = counts[stage.key] ?? 0
-          const prev    = i > 0 ? (counts[MAIN_STAGES[i - 1].key] ?? 0) : count
-          const barW    = (count / leadCount) * 100
-          const convFromPrev = i > 0 ? pct(count, prev) : null
-          const isClose = stage.key === 'closed_deal'
-          const subItems = DROPOFFS[stage.key] ?? []
+      <div style={{ background: C.card, border: `1px solid ${bd}`, borderRadius: 14, padding: '24px 28px', marginBottom: 24, borderLeft: `3px solid ${C.blue}`, boxShadow: `0 0 40px rgba(48,125,192,0.05)` }}>
+        <div style={{ fontSize: 13, fontWeight: 800, color: C.white, marginBottom: 24, textTransform: 'uppercase', letterSpacing: '0.08em', display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span style={{ display: 'inline-block', width: 6, height: 6, borderRadius: '50%', background: C.blue, boxShadow: `0 0 8px ${C.blue}` }} />
+          Pipeline Funnel
+        </div>
+        {PIPELINE_ROWS.map((row, i) => {
+          const count = counts[row.key] ?? 0
+          const barW  = (count / leadCount) * 100
+          const isNeg = row.color === C.red || row.color === '#64748b'
+          const barBg = isNeg
+            ? `linear-gradient(90deg, ${row.color}60, ${row.color}30)`
+            : `linear-gradient(90deg, ${row.color}, ${row.color}99)`
           return (
-            <div key={stage.key}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '8px 0' }}>
-                <span style={{ width: 190, flexShrink: 0, fontSize: 12, fontWeight: 700, color: C.text, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{stage.label}</span>
-                <div style={{ flex: 1, height: 10, background: 'rgba(255,255,255,0.05)', borderRadius: 5, overflow: 'hidden' }}>
-                  <div style={{ width: `${barW}%`, height: '100%', background: isClose ? C.green : C.blue, borderRadius: 5 }} />
+            <div key={row.key}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '9px 0' }}>
+                <span style={{ width: 190, flexShrink: 0, fontSize: 11, fontWeight: 700, color: isNeg ? C.mutedText : C.text, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{row.label}</span>
+                <div style={{ flex: 1, height: 8, background: 'rgba(255,255,255,0.04)', borderRadius: 4, overflow: 'hidden' }}>
+                  <div style={{ width: `${barW}%`, height: '100%', background: barBg, borderRadius: 4, boxShadow: count > 0 && !isNeg ? `0 0 8px ${row.color}50` : 'none', transition: 'width 0.4s ease' }} />
                 </div>
-                <span style={{ width: 40, textAlign: 'right', fontSize: 16, fontWeight: 700, color: C.white, flexShrink: 0 }}>{count}</span>
-                <span style={{ width: 75, textAlign: 'right', fontSize: 12, color: C.dimText, flexShrink: 0 }}>{pct(count, leadCount)}</span>
-                <span style={{ width: 100, textAlign: 'right', fontSize: 12, flexShrink: 0, color: convFromPrev ? '#60a5fa' : 'transparent' }}>
-                  {convFromPrev ? `${convFromPrev} of prev` : ''}
-                </span>
+                <span style={{ width: 44, textAlign: 'right', fontSize: 15, fontWeight: 700, color: isNeg ? C.mutedText : C.white, flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{count}</span>
+                <span style={{ width: 60, textAlign: 'right', fontSize: 11, color: C.dimText, flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}>{pct(count, leadCount)}</span>
               </div>
-              {subItems.map(sub => {
-                const sc  = counts[sub.key] ?? 0
-                const subW = count > 0 ? (sc / count) * 100 : 0
-                return (
-                  <div key={sub.key} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '4px 0 4px 28px' }}>
-                    <span style={{ width: 162, flexShrink: 0, fontSize: 11, color: C.dimText }}>{sub.label}</span>
-                    <div style={{ flex: 1, height: 4, background: 'rgba(255,255,255,0.04)', borderRadius: 2, overflow: 'hidden' }}>
-                      <div style={{ width: `${subW}%`, height: '100%', background: sub.color, opacity: 0.7, borderRadius: 2 }} />
-                    </div>
-                    <span style={{ width: 40, textAlign: 'right', fontSize: 12, color: C.bodyText, flexShrink: 0 }}>{sc}</span>
-                    <span style={{ width: 75, textAlign: 'right', fontSize: 11, color: C.dimText, flexShrink: 0 }}>{pct(sc, count)} of stage</span>
-                    <span style={{ width: 100, flexShrink: 0 }} />
-                  </div>
-                )
-              })}
-              {i < MAIN_STAGES.length - 1 && (
-                <div style={{ height: 1, background: 'rgba(255,255,255,0.04)', margin: '4px 0' }} />
+              {i < PIPELINE_ROWS.length - 1 && (
+                <div style={{ height: 1, background: 'rgba(255,255,255,0.03)', margin: '0' }} />
               )}
             </div>
           )
@@ -841,18 +1046,21 @@ export default function AcqFunnelClient({ kpiEvents, callLogs, smsLogs, reps, sp
       </div>
 
       {/* ── Key Conversion Ratios ────────────────────────────────── */}
-      <div style={{ background: C.card, border: `1px solid ${bd}`, borderRadius: 14, padding: 24, marginBottom: 24 }}>
-        <div style={{ fontSize: 14, fontWeight: 700, color: C.white, marginBottom: 4 }}>Key Conversion Ratios</div>
-        <div style={{ fontSize: 12, color: C.dimText, marginBottom: 20 }}>Sequential step-to-step rates</div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 12 }}>
+      <div style={{ background: C.card, border: `1px solid ${bd}`, borderRadius: 14, padding: 24, marginBottom: 24, borderLeft: `3px solid ${C.green}`, boxShadow: `0 0 40px rgba(67,183,73,0.04)` }}>
+        <div style={{ fontSize: 13, fontWeight: 800, color: C.white, marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.08em', display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span style={{ display: 'inline-block', width: 6, height: 6, borderRadius: '50%', background: C.green, boxShadow: `0 0 8px ${C.green}` }} />
+          Key Conversion Ratios
+        </div>
+        <div style={{ fontSize: 11, color: C.dimText, marginBottom: 20 }}>Sequential step-to-step rates</div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 12 }}>
           {KEY_RATIOS.map(r => {
             const data  = allRatios[`${r.from}→${r.to}`]
             const color = ratioColor(data?.pct)
             return (
-              <div key={r.label} style={{ background: '#0b1929', border: '1px solid rgba(48,125,192,0.1)', borderRadius: 10, padding: '14px 16px' }}>
-                <div style={{ fontSize: 10, color: C.dimText, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>{r.label}</div>
-                <div style={{ fontSize: 24, fontWeight: 700, color, lineHeight: 1 }}>{data ? data.pct.toFixed(1) + '%' : '0%'}</div>
-                {data && <div style={{ fontSize: 10, color: C.dimText, marginTop: 4 }}>{data.to} of {data.from}</div>}
+              <div key={r.label} style={{ background: `linear-gradient(160deg, ${color}10 0%, rgba(11,25,41,0.8) 100%)`, border: `1px solid ${color}25`, borderTop: `2px solid ${color}60`, borderRadius: 10, padding: '14px 16px', boxShadow: `0 0 16px ${color}08` }}>
+                <div style={{ fontSize: 9, color: C.dimText, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 10 }}>{r.label}</div>
+                <div style={{ fontSize: 26, fontWeight: 800, color, lineHeight: 1, letterSpacing: '-0.02em', textShadow: `0 0 16px ${color}60` }}>{data ? data.pct.toFixed(1) + '%' : '—'}</div>
+                {data && <div style={{ fontSize: 10, color: C.dimText, marginTop: 5 }}>{data.to} of {data.from}</div>}
               </div>
             )
           })}
@@ -860,8 +1068,11 @@ export default function AcqFunnelClient({ kpiEvents, callLogs, smsLogs, reps, sp
       </div>
 
       {/* ── Stage Volume bar chart ───────────────────────────────── */}
-      <div style={{ background: C.card, border: `1px solid ${bd}`, borderRadius: 14, padding: '24px 28px', marginBottom: 24 }}>
-        <div style={{ fontSize: 14, fontWeight: 700, color: C.white, marginBottom: 20 }}>Stage Volume</div>
+      <div style={{ background: C.card, border: `1px solid ${bd}`, borderRadius: 14, padding: '24px 28px', marginBottom: 24, borderLeft: `3px solid ${C.yellow}` }}>
+        <div style={{ fontSize: 13, fontWeight: 800, color: C.white, marginBottom: 20, textTransform: 'uppercase', letterSpacing: '0.08em', display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span style={{ display: 'inline-block', width: 6, height: 6, borderRadius: '50%', background: C.yellow, boxShadow: `0 0 8px ${C.yellow}` }} />
+          Stage Volume
+        </div>
         {stageVolume.length === 0 ? (
           <div style={{ fontSize: 13, color: C.dimText }}>No stage data in period</div>
         ) : (
@@ -873,7 +1084,7 @@ export default function AcqFunnelClient({ kpiEvents, callLogs, smsLogs, reps, sp
                 return (
                   <div key={stage} style={{ flex: '0 0 auto', minWidth: 44, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                     <span style={{ fontSize: 11, fontWeight: 700, color: C.white, marginBottom: 4 }}>{count}</span>
-                    <div style={{ width: 44, height: barH, background: C.blue, borderRadius: '4px 4px 0 0', opacity: 0.9 }} />
+                    <div style={{ width: 44, height: barH, background: `linear-gradient(180deg, ${C.blue}, ${C.blue}60)`, borderRadius: '4px 4px 0 0', boxShadow: `0 0 10px ${C.blue}40` }} />
                   </div>
                 )
               })}
@@ -1041,24 +1252,18 @@ export default function AcqFunnelClient({ kpiEvents, callLogs, smsLogs, reps, sp
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ borderBottom: `1px solid ${bd}` }}>
-                  {['Agent', 'Talk Time', 'Total', 'Outbound', 'Inbound', 'Completed', 'Voicemail', 'No Answer', 'Busy', 'Unique Contacts', 'Avg Duration'].map(h => (
+                  {['Agent', 'Talk Time', 'Total', 'Outbound', 'Inbound', 'Completed', 'Unique Contacts', 'Avg Duration'].map(h => (
                     <th key={h} style={{ padding: '10px 16px', textAlign: h === 'Agent' ? 'left' : 'right', fontSize: 11, fontWeight: 700, color: C.dimText, textTransform: 'uppercase', letterSpacing: '0.06em', whiteSpace: 'nowrap' }}>{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {(() => {
-                  const maxTalk = Math.max(...perfRows.map(r => r.talkSec),          1)
                   const maxTotal= Math.max(...perfRows.map(r => r.total),             1)
                   const maxCont = Math.max(...perfRows.map(r => r.uniqueContacts),    1)
-                  const cell = (val: number, color: string, max: number) => (
+                  const cell = (val: number, color: string, _max: number) => (
                     <td style={{ padding: '11px 16px', textAlign: 'right' }}>
-                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 3 }}>
-                        <span style={{ fontSize: 13, color, fontWeight: 600 }}>{val.toLocaleString()}</span>
-                        <div style={{ height: 3, width: 48, background: 'rgba(255,255,255,0.07)', borderRadius: 2 }}>
-                          <div style={{ width: `${(val / max) * 100}%`, height: '100%', background: color, borderRadius: 2 }} />
-                        </div>
-                      </div>
+                      <span style={{ fontSize: 13, color, fontWeight: 600 }}>{val.toLocaleString()}</span>
                     </td>
                   )
                   return perfRows.map((row, i) => (
@@ -1068,20 +1273,12 @@ export default function AcqFunnelClient({ kpiEvents, callLogs, smsLogs, reps, sp
                     >
                       <td style={{ padding: '11px 16px', fontSize: 13, fontWeight: 600, color: C.text, whiteSpace: 'nowrap' }}>{row.agent}</td>
                       <td style={{ padding: '11px 16px', textAlign: 'right' }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 3 }}>
-                          <span style={{ fontSize: 13, color: C.blue, fontWeight: 600 }}>{fmtTalkTime(row.talkSec)}</span>
-                          <div style={{ height: 3, width: 48, background: 'rgba(255,255,255,0.07)', borderRadius: 2 }}>
-                            <div style={{ width: `${(row.talkSec / maxTalk) * 100}%`, height: '100%', background: C.blue, borderRadius: 2 }} />
-                          </div>
-                        </div>
+                        <span style={{ fontSize: 13, color: C.blue, fontWeight: 600 }}>{fmtTalkTime(row.talkSec)}</span>
                       </td>
                       {cell(row.total, C.text, maxTotal)}
                       {cell(row.outbound, C.blue, maxTotal)}
                       {cell(row.inbound, C.mutedText, maxTotal)}
                       {cell(row.completed, C.green, maxTotal)}
-                      {cell(row.voicemail, C.yellow, maxTotal)}
-                      {cell(row.noAnswer, C.red, maxTotal)}
-                      {cell(row.busy, '#f97316', maxTotal)}
                       {cell(row.uniqueContacts, C.green, maxCont)}
                       <td style={{ padding: '11px 16px', textAlign: 'right', fontSize: 13, color: C.dimText }}>{fmtAvgDuration(row.avgDurSec)}</td>
                     </tr>
@@ -1089,170 +1286,6 @@ export default function AcqFunnelClient({ kpiEvents, callLogs, smsLogs, reps, sp
                 })()}
               </tbody>
             </table>
-          </div>
-        </div>
-      )}
-
-      {/* ── SMS Activity ─────────────────────────────────────────── */}
-      {smsStats.total > 0 && (
-        <div style={{ background: C.card, border: `1px solid ${bd}`, borderRadius: 14, overflow: 'hidden', marginBottom: 24 }}>
-          <div style={{ padding: '16px 24px', borderBottom: `1px solid ${bd}`, display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{ width: 30, height: 30, borderRadius: 8, background: 'rgba(252,175,23,0.1)', border: '1px solid rgba(252,175,23,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-                <path d="M2 2h10a1 1 0 011 1v6a1 1 0 01-1 1H8l-3 2v-2H2a1 1 0 01-1-1V3a1 1 0 011-1z" stroke={C.yellow} strokeWidth="1.2" strokeLinejoin="round"/>
-              </svg>
-            </div>
-            <div>
-              <div style={{ fontSize: 14, fontWeight: 700, color: C.white }}>SMS Activity</div>
-              <div style={{ fontSize: 11, color: C.dimText, marginTop: 1 }}>Company-wide · rep attribution unavailable</div>
-            </div>
-          </div>
-
-          <div style={{ padding: '20px 24px' }}>
-            {/* stat cards */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14, marginBottom: 24 }}>
-              {[
-                { label: 'Total Messages', value: smsStats.total,          color: C.yellow,   icon: '💬' },
-                { label: 'Outbound',       value: smsStats.outbound,       color: C.blue,     icon: '↗' },
-                { label: 'Inbound',        value: smsStats.inbound,        color: C.mutedText,icon: '↙' },
-                { label: 'Unique Contacts',value: smsStats.uniqueContacts, color: C.green,    icon: '👤' },
-              ].map(card => (
-                <div key={card.label} style={{ background: `${card.color}0d`, border: `1px solid ${card.color}25`, borderRadius: 12, padding: '16px 18px' }}>
-                  <div style={{ fontSize: 10, fontWeight: 700, color: card.color, textTransform: 'uppercase', letterSpacing: '0.07em', marginBottom: 8 }}>{card.label}</div>
-                  <div style={{ fontSize: 28, fontWeight: 800, color: C.white, lineHeight: 1 }}>{card.value.toLocaleString()}</div>
-                  {card.label !== 'Total Messages' && card.label !== 'Unique Contacts' && (
-                    <div style={{ fontSize: 11, color: C.dimText, marginTop: 4 }}>
-                      {smsStats.total > 0 ? `${Math.round((card.value / smsStats.total) * 100)}% of total` : '—'}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-
-            {/* outbound vs inbound ratio bar */}
-            {smsStats.total > 0 && (
-              <div style={{ marginBottom: 24 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-                  <span style={{ fontSize: 11, fontWeight: 700, color: C.blue }}>Outbound {Math.round((smsStats.outbound / smsStats.total) * 100)}%</span>
-                  <span style={{ fontSize: 11, fontWeight: 700, color: C.mutedText }}>Inbound {Math.round((smsStats.inbound / smsStats.total) * 100)}%</span>
-                </div>
-                <div style={{ height: 8, background: 'rgba(255,255,255,0.06)', borderRadius: 4, overflow: 'hidden', display: 'flex' }}>
-                  <div style={{ width: `${(smsStats.outbound / smsStats.total) * 100}%`, background: `linear-gradient(90deg, ${C.blue}, ${C.blue}99)`, borderRadius: '4px 0 0 4px', transition: 'width 0.5s ease' }} />
-                  <div style={{ flex: 1, background: 'rgba(255,255,255,0.12)', borderRadius: '0 4px 4px 0' }} />
-                </div>
-              </div>
-            )}
-
-            {/* daily activity chart */}
-            {smsStats.days.length > 1 && (() => {
-              const rawMax     = Math.max(...smsStats.days.map(d => d.out + d.inn), 1)
-              const mag        = Math.pow(10, Math.floor(Math.log10(rawMax)))
-              const niceMax    = Math.ceil(rawMax / mag) * mag
-              const midTick    = Math.round(niceMax / 2)
-              const showLabels = smsStats.days.length <= 14
-              const CHART_H    = 160
-              const Y_W        = 32
-
-              return (
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-                    <span style={{ fontSize: 12, fontWeight: 700, color: C.white }}>Daily Volume</span>
-                    <div style={{ display: 'flex', gap: 14 }}>
-                      {[{ color: C.blue, label: 'Outbound' }, { color: 'rgba(255,255,255,0.2)', label: 'Inbound' }].map(l => (
-                        <div key={l.label} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                          <div style={{ width: 8, height: 8, borderRadius: 2, background: l.color }} />
-                          <span style={{ fontSize: 10, color: C.dimText }}>{l.label}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* y-axis + bars */}
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    {/* y-axis */}
-                    <div style={{ width: Y_W, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: CHART_H, alignItems: 'flex-end', flexShrink: 0 }}>
-                      {[niceMax, midTick, 0].map(v => (
-                        <span key={v} style={{ fontSize: 9, color: C.dimText, lineHeight: 1 }}>{v.toLocaleString()}</span>
-                      ))}
-                    </div>
-
-                    {/* chart area */}
-                    <div style={{ flex: 1, position: 'relative' }}>
-                      {/* grid lines */}
-                      {[0, 0.5, 1].map(pct => (
-                        <div key={pct} style={{ position: 'absolute', left: 0, right: 0, top: `${pct * 100}%`, height: 1, background: 'rgba(255,255,255,0.06)', pointerEvents: 'none', zIndex: 0 }} />
-                      ))}
-
-                      <div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: CHART_H, position: 'relative', zIndex: 1 }}>
-                        {smsStats.days.map(day => {
-                          const total    = day.out + day.inn
-                          const barH     = Math.max((total / niceMax) * CHART_H, total > 0 ? 4 : 0)
-                          const outH     = total > 0 ? Math.round((day.out / total) * barH) : 0
-                          const innH     = barH - outH
-                          const isHov    = hoveredSmsDay === day.date
-                          const dateLabel= new Date(day.date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-                          return (
-                            <div key={day.date}
-                              onMouseEnter={() => setHoveredSmsDay(day.date)}
-                              onMouseLeave={() => setHoveredSmsDay(null)}
-                              style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', cursor: 'default', minWidth: 6, position: 'relative' }}>
-
-                              {/* tooltip */}
-                              {isHov && (
-                                <div style={{ position: 'absolute', bottom: barH + 8, left: '50%', transform: 'translateX(-50%)', background: '#1a2f42', border: `1px solid rgba(48,125,192,0.4)`, borderRadius: 8, padding: '8px 12px', zIndex: 10, whiteSpace: 'nowrap', boxShadow: '0 4px 16px rgba(0,0,0,0.4)', pointerEvents: 'none' }}>
-                                  <div style={{ fontSize: 10, fontWeight: 700, color: C.white, marginBottom: 5 }}>{dateLabel}</div>
-                                  <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                                      <div style={{ width: 7, height: 7, borderRadius: 1, background: C.blue, flexShrink: 0 }} />
-                                      <span style={{ fontSize: 11, color: C.dimText }}>Outbound</span>
-                                      <span style={{ fontSize: 11, fontWeight: 700, color: C.white, marginLeft: 'auto', paddingLeft: 12 }}>{day.out}</span>
-                                    </div>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                                      <div style={{ width: 7, height: 7, borderRadius: 1, background: 'rgba(255,255,255,0.2)', flexShrink: 0 }} />
-                                      <span style={{ fontSize: 11, color: C.dimText }}>Inbound</span>
-                                      <span style={{ fontSize: 11, fontWeight: 700, color: C.white, marginLeft: 'auto', paddingLeft: 12 }}>{day.inn}</span>
-                                    </div>
-                                    <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', marginTop: 2, paddingTop: 4, display: 'flex', justifyContent: 'space-between' }}>
-                                      <span style={{ fontSize: 10, color: C.dimText }}>Total</span>
-                                      <span style={{ fontSize: 11, fontWeight: 800, color: C.yellow }}>{total}</span>
-                                    </div>
-                                  </div>
-                                </div>
-                              )}
-
-                              {outH > 0 && <div style={{ width: '100%', height: outH, background: isHov ? C.blue : `${C.blue}cc`, borderRadius: innH === 0 ? '3px 3px 0 0' : '0', transition: 'background 0.1s' }} />}
-                              {innH > 0 && <div style={{ width: '100%', height: innH, background: isHov ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.14)', borderRadius: outH === 0 ? '3px 3px 0 0' : '0', transition: 'background 0.1s' }} />}
-                            </div>
-                          )
-                        })}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* x-axis labels */}
-                  <div style={{ display: 'flex', marginTop: 6, paddingLeft: Y_W + 8 }}>
-                    {showLabels ? (
-                      <div style={{ display: 'flex', gap: 3, flex: 1 }}>
-                        {smsStats.days.map(day => (
-                          <div key={day.date} style={{ flex: 1, textAlign: 'center', fontSize: 9, color: hoveredSmsDay === day.date ? C.white : C.dimText, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 6, transition: 'color 0.1s' }}>
-                            {new Date(day.date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div style={{ display: 'flex', justifyContent: 'space-between', flex: 1 }}>
-                        {[smsStats.days[0], smsStats.days[Math.floor(smsStats.days.length / 2)], smsStats.days[smsStats.days.length - 1]].map(day => (
-                          <span key={day.date} style={{ fontSize: 9, color: hoveredSmsDay === day.date ? C.white : C.dimText, transition: 'color 0.1s' }}>
-                            {new Date(day.date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )
-            })()}
-
           </div>
         </div>
       )}
@@ -1265,12 +1298,12 @@ export default function AcqFunnelClient({ kpiEvents, callLogs, smsLogs, reps, sp
             <span style={{ fontSize: 11, color: C.dimText }}>count per agent per positive KPI stage</span>
           </div>
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ borderCollapse: 'collapse', tableLayout: 'fixed', minWidth: 720 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', minWidth: 720 }}>
               <thead>
                 <tr style={{ borderBottom: `1px solid ${bd}` }}>
-                  <th style={{ width: 160, padding: '10px 20px', textAlign: 'left', position: 'sticky', left: 0, background: C.card, zIndex: 2, fontSize: 11, fontWeight: 700, color: C.dimText, textTransform: 'uppercase', letterSpacing: '0.05em', borderRight: `1px solid ${bd}` }}>Agent</th>
+                  <th style={{ width: 180, padding: '10px 20px', textAlign: 'left', position: 'sticky', left: 0, background: C.card, zIndex: 2, fontSize: 11, fontWeight: 700, color: C.dimText, textTransform: 'uppercase', letterSpacing: '0.05em', borderRight: `1px solid ${bd}` }}>Agent</th>
                   {POSITIVE_KPIS.map(k => (
-                    <th key={k.key} style={{ width: 90, padding: '10px 6px', textAlign: 'center', fontSize: 10, fontWeight: 700, color: C.green, textTransform: 'uppercase', letterSpacing: '0.03em', whiteSpace: 'nowrap', borderLeft: '1px solid rgba(255,255,255,0.04)' }}>{k.label}</th>
+                    <th key={k.key} style={{ padding: '10px 8px', textAlign: 'center', fontSize: 10, fontWeight: 700, color: C.green, textTransform: 'uppercase', letterSpacing: '0.03em', whiteSpace: 'nowrap', borderLeft: '1px solid rgba(255,255,255,0.04)' }}>{k.label}</th>
                   ))}
                 </tr>
               </thead>
@@ -1307,12 +1340,12 @@ export default function AcqFunnelClient({ kpiEvents, callLogs, smsLogs, reps, sp
             <span style={{ fontSize: 11, color: C.dimText }}>count per agent per negative KPI stage</span>
           </div>
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ borderCollapse: 'collapse', tableLayout: 'fixed', minWidth: 720 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', minWidth: 720 }}>
               <thead>
                 <tr style={{ borderBottom: `1px solid ${bd}` }}>
-                  <th style={{ width: 160, padding: '10px 20px', textAlign: 'left', position: 'sticky', left: 0, background: C.card, zIndex: 2, fontSize: 11, fontWeight: 700, color: C.dimText, textTransform: 'uppercase', letterSpacing: '0.05em', borderRight: `1px solid ${bd}` }}>Agent</th>
+                  <th style={{ width: 180, padding: '10px 20px', textAlign: 'left', position: 'sticky', left: 0, background: C.card, zIndex: 2, fontSize: 11, fontWeight: 700, color: C.dimText, textTransform: 'uppercase', letterSpacing: '0.05em', borderRight: `1px solid ${bd}` }}>Agent</th>
                   {NEGATIVE_KPIS.map(k => (
-                    <th key={k.key} style={{ width: 90, padding: '10px 6px', textAlign: 'center', fontSize: 10, fontWeight: 700, color: C.red, textTransform: 'uppercase', letterSpacing: '0.03em', whiteSpace: 'nowrap', borderLeft: '1px solid rgba(255,255,255,0.04)' }}>{k.label}</th>
+                    <th key={k.key} style={{ padding: '10px 8px', textAlign: 'center', fontSize: 10, fontWeight: 700, color: C.red, textTransform: 'uppercase', letterSpacing: '0.03em', whiteSpace: 'nowrap', borderLeft: '1px solid rgba(255,255,255,0.04)' }}>{k.label}</th>
                   ))}
                 </tr>
               </thead>
@@ -1342,118 +1375,48 @@ export default function AcqFunnelClient({ kpiEvents, callLogs, smsLogs, reps, sp
       )}
 
       {/* ── Qualification Status per Lead Source ──────────────── */}
-      <div style={{ marginTop: 32, background: C.card, border: `1px solid ${bd}`, borderRadius: 12, padding: '20px 24px' }}>
-        <div style={{ fontSize: 13, fontWeight: 700, color: C.white, marginBottom: 16 }}>Qualification Status per Lead Source</div>
+      <div style={{ marginTop: 32, background: C.card, border: `1px solid ${bd}`, borderRadius: 12, overflow: 'hidden' }}>
+        <div style={{ padding: '16px 24px', borderBottom: `1px solid ${bd}` }}>
+          <span style={{ fontSize: 13, fontWeight: 700, color: C.white }}>Qualification Status per Lead Source</span>
+        </div>
         <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
+            <colgroup>
+              <col style={{ width: 200 }} />
+              <col style={{ width: 110 }} />
+              <col style={{ width: 110 }} />
+              <col style={{ width: 130 }} />
+              <col style={{ width: 80 }} />
+              <col />
+            </colgroup>
             <thead>
-              <tr>
-                <th style={{ textAlign: 'left', padding: '8px 12px', color: C.mutedText, fontWeight: 600, fontSize: 11, borderBottom: `1px solid ${bd}`, whiteSpace: 'nowrap' }}>Lead Source</th>
+              <tr style={{ borderBottom: `1px solid ${bd}` }}>
+                <th style={{ padding: '10px 20px', textAlign: 'left',  fontSize: 11, fontWeight: 700, color: C.dimText, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Lead Source</th>
                 {QUAL_COLS.map(q => (
-                  <th key={q} style={{ textAlign: 'right', padding: '8px 12px', color: QUAL_COLORS[q], fontWeight: 600, fontSize: 11, borderBottom: `1px solid ${bd}`, whiteSpace: 'nowrap' }}>{q}</th>
+                  <th key={q} style={{ padding: '10px 20px', textAlign: 'right', fontSize: 11, fontWeight: 700, color: QUAL_COLORS[q], textTransform: 'uppercase', letterSpacing: '0.06em' }}>{q}</th>
                 ))}
-                <th style={{ textAlign: 'right', padding: '8px 12px', color: C.mutedText, fontWeight: 600, fontSize: 11, borderBottom: `1px solid ${bd}` }}>Total</th>
-                <th style={{ textAlign: 'left', padding: '8px 12px', color: C.mutedText, fontWeight: 600, fontSize: 11, borderBottom: `1px solid ${bd}`, minWidth: 100 }}>Breakdown</th>
+                <th style={{ padding: '10px 20px', textAlign: 'right', fontSize: 11, fontWeight: 700, color: C.dimText, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Total</th>
+                <th style={{ padding: '10px 20px', textAlign: 'left',  fontSize: 11, fontWeight: 700, color: C.dimText, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Breakdown</th>
               </tr>
             </thead>
             <tbody>
               {[...qualBySource.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([src, qmap], idx) => {
                 const total = [...qmap.values()].reduce((s, v) => s + v, 0)
                 return (
-                  <tr key={src} style={{ background: idx % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.02)' }}>
-                    <td style={{ padding: '8px 12px', color: C.white, whiteSpace: 'nowrap' }}>{src}</td>
-                    {QUAL_COLS.map(q => (
-                      <td key={q} style={{ padding: '8px 12px', textAlign: 'right', color: (qmap.get(q) ?? 0) > 0 ? QUAL_COLORS[q] : C.dimText, fontWeight: (qmap.get(q) ?? 0) > 0 ? 600 : 400 }}>{qmap.get(q) ?? 0}</td>
-                    ))}
-                    <td style={{ padding: '8px 12px', textAlign: 'right', color: C.mutedText, fontWeight: 600 }}>{total}</td>
-                    <td style={{ padding: '8px 12px' }}>
+                  <tr key={src} style={{ borderTop: '1px solid rgba(255,255,255,0.04)', background: idx % 2 === 1 ? 'rgba(255,255,255,0.015)' : undefined }}
+                    onMouseEnter={e => (e.currentTarget.style.background = 'rgba(255,255,255,0.03)')}
+                    onMouseLeave={e => (e.currentTarget.style.background = idx % 2 === 1 ? 'rgba(255,255,255,0.015)' : 'transparent')}
+                  >
+                    <td style={{ padding: '10px 20px', fontSize: 13, fontWeight: 600, color: C.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{src}</td>
+                    {QUAL_COLS.map(q => {
+                      const v = qmap.get(q) ?? 0
+                      return <td key={q} style={{ padding: '10px 20px', textAlign: 'right', fontSize: 13, fontWeight: v > 0 ? 700 : 400, color: v > 0 ? QUAL_COLORS[q] : C.dimText, fontVariantNumeric: 'tabular-nums' }}>{v}</td>
+                    })}
+                    <td style={{ padding: '10px 20px', textAlign: 'right', fontSize: 13, fontWeight: 700, color: C.text, fontVariantNumeric: 'tabular-nums' }}>{total}</td>
+                    <td style={{ padding: '10px 20px' }}>
                       {total > 0 && (
-                        <div style={{ display: 'flex', height: 8, borderRadius: 4, overflow: 'hidden', minWidth: 90 }}>
-                          {QUAL_COLS.map(qk => { const p = total > 0 ? ((qmap.get(qk) ?? 0) / total) * 100 : 0; return p > 0 ? <div key={qk} style={{ width: `${p}%`, background: QUAL_COLORS[qk] }} /> : null })}
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* ── Qualification Status per Stage (Regular) ──────────── */}
-      <div style={{ marginTop: 24, background: C.card, border: `1px solid ${bd}`, borderRadius: 12, padding: '20px 24px' }}>
-        <div style={{ fontSize: 13, fontWeight: 700, color: C.white, marginBottom: 16 }}>Qualification Status per Stage</div>
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-            <thead>
-              <tr>
-                <th style={{ textAlign: 'left', padding: '8px 12px', color: C.mutedText, fontWeight: 600, fontSize: 11, borderBottom: `1px solid ${bd}`, whiteSpace: 'nowrap' }}>Stage</th>
-                {QUAL_COLS.map(q => (
-                  <th key={q} style={{ textAlign: 'right', padding: '8px 12px', color: QUAL_COLORS[q], fontWeight: 600, fontSize: 11, borderBottom: `1px solid ${bd}`, whiteSpace: 'nowrap' }}>{q}</th>
-                ))}
-                <th style={{ textAlign: 'right', padding: '8px 12px', color: C.mutedText, fontWeight: 600, fontSize: 11, borderBottom: `1px solid ${bd}` }}>Total</th>
-                <th style={{ textAlign: 'left', padding: '8px 12px', color: C.mutedText, fontWeight: 600, fontSize: 11, borderBottom: `1px solid ${bd}`, minWidth: 100 }}>Breakdown</th>
-              </tr>
-            </thead>
-            <tbody>
-              {REGULAR_STAGES.map((stage, idx) => {
-                const qmap = qualByRegularStage.get(stage)
-                if (!qmap) return null
-                const total = [...qmap.values()].reduce((s, v) => s + v, 0)
-                return (
-                  <tr key={stage} style={{ background: idx % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.02)' }}>
-                    <td style={{ padding: '8px 12px', color: C.white, whiteSpace: 'nowrap' }}>{stage}</td>
-                    {QUAL_COLS.map(q => (
-                      <td key={q} style={{ padding: '8px 12px', textAlign: 'right', color: (qmap.get(q) ?? 0) > 0 ? QUAL_COLORS[q] : C.dimText, fontWeight: (qmap.get(q) ?? 0) > 0 ? 600 : 400 }}>{qmap.get(q) ?? 0}</td>
-                    ))}
-                    <td style={{ padding: '8px 12px', textAlign: 'right', color: C.mutedText, fontWeight: 600 }}>{total}</td>
-                    <td style={{ padding: '8px 12px' }}>
-                      {total > 0 && (
-                        <div style={{ display: 'flex', height: 8, borderRadius: 4, overflow: 'hidden', minWidth: 90 }}>
-                          {QUAL_COLS.map(qk => { const p = total > 0 ? ((qmap.get(qk) ?? 0) / total) * 100 : 0; return p > 0 ? <div key={qk} style={{ width: `${p}%`, background: QUAL_COLORS[qk] }} /> : null })}
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* ── Qualification Status per Stage (VIP) ─────────────── */}
-      <div style={{ marginTop: 24, background: C.card, border: `1px solid ${bd}`, borderRadius: 12, padding: '20px 24px' }}>
-        <div style={{ fontSize: 13, fontWeight: 700, color: C.white, marginBottom: 16 }}>Qualification Status per Stage (VIP)</div>
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-            <thead>
-              <tr>
-                <th style={{ textAlign: 'left', padding: '8px 12px', color: C.mutedText, fontWeight: 600, fontSize: 11, borderBottom: `1px solid ${bd}`, whiteSpace: 'nowrap' }}>Stage</th>
-                {QUAL_COLS.map(q => (
-                  <th key={q} style={{ textAlign: 'right', padding: '8px 12px', color: QUAL_COLORS[q], fontWeight: 600, fontSize: 11, borderBottom: `1px solid ${bd}`, whiteSpace: 'nowrap' }}>{q}</th>
-                ))}
-                <th style={{ textAlign: 'right', padding: '8px 12px', color: C.mutedText, fontWeight: 600, fontSize: 11, borderBottom: `1px solid ${bd}` }}>Total</th>
-                <th style={{ textAlign: 'left', padding: '8px 12px', color: C.mutedText, fontWeight: 600, fontSize: 11, borderBottom: `1px solid ${bd}`, minWidth: 100 }}>Breakdown</th>
-              </tr>
-            </thead>
-            <tbody>
-              {VIP_STAGES.map((stage, idx) => {
-                const qmap = qualByVipStage.get(stage)
-                if (!qmap) return null
-                const total = [...qmap.values()].reduce((s, v) => s + v, 0)
-                return (
-                  <tr key={stage} style={{ background: idx % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.02)' }}>
-                    <td style={{ padding: '8px 12px', color: C.white, whiteSpace: 'nowrap' }}>{stage}</td>
-                    {QUAL_COLS.map(q => (
-                      <td key={q} style={{ padding: '8px 12px', textAlign: 'right', color: (qmap.get(q) ?? 0) > 0 ? QUAL_COLORS[q] : C.dimText, fontWeight: (qmap.get(q) ?? 0) > 0 ? 600 : 400 }}>{qmap.get(q) ?? 0}</td>
-                    ))}
-                    <td style={{ padding: '8px 12px', textAlign: 'right', color: C.mutedText, fontWeight: 600 }}>{total}</td>
-                    <td style={{ padding: '8px 12px' }}>
-                      {total > 0 && (
-                        <div style={{ display: 'flex', height: 8, borderRadius: 4, overflow: 'hidden', minWidth: 90 }}>
-                          {QUAL_COLS.map(qk => { const p = total > 0 ? ((qmap.get(qk) ?? 0) / total) * 100 : 0; return p > 0 ? <div key={qk} style={{ width: `${p}%`, background: QUAL_COLORS[qk] }} /> : null })}
+                        <div style={{ display: 'flex', height: 8, borderRadius: 4, overflow: 'hidden', minWidth: 100 }}>
+                          {QUAL_COLS.map(qk => { const p = ((qmap.get(qk) ?? 0) / total) * 100; return p > 0 ? <div key={qk} style={{ width: `${p}%`, background: QUAL_COLORS[qk] }} /> : null })}
                         </div>
                       )}
                     </td>
@@ -1466,37 +1429,55 @@ export default function AcqFunnelClient({ kpiEvents, callLogs, smsLogs, reps, sp
       </div>
 
       {/* ── Lead Source per Qualification per Agent ────────────── */}
-      <div style={{ marginTop: 24, background: C.card, border: `1px solid ${bd}`, borderRadius: 12, padding: '20px 24px' }}>
-        <div style={{ fontSize: 13, fontWeight: 700, color: C.white, marginBottom: 16 }}>Lead Source per Qualification per Agent</div>
-        {[...qualBySourceAgent.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([src, agentMap]) => (
-          <div key={src} style={{ marginBottom: 20 }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: C.blue, marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{src}</div>
+      <div style={{ marginTop: 24, background: C.card, border: `1px solid ${bd}`, borderRadius: 12, overflow: 'hidden' }}>
+        <div style={{ padding: '16px 24px', borderBottom: `1px solid ${bd}` }}>
+          <span style={{ fontSize: 13, fontWeight: 700, color: C.white }}>Lead Source per Qualification per Agent</span>
+        </div>
+        {[...qualBySourceAgent.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([src, agentMap], srcIdx) => (
+          <div key={src} style={{ borderTop: srcIdx > 0 ? `1px solid ${bd}` : undefined }}>
+            <div style={{ padding: '10px 20px', background: 'rgba(48,125,192,0.06)', fontSize: 11, fontWeight: 700, color: C.blue, textTransform: 'uppercase', letterSpacing: '0.07em' }}>{src}</div>
             <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
+                <colgroup>
+                  <col style={{ width: 200 }} />
+                  <col style={{ width: 110 }} />
+                  <col style={{ width: 110 }} />
+                  <col style={{ width: 130 }} />
+                  <col style={{ width: 80 }} />
+                  <col />
+                </colgroup>
                 <thead>
-                  <tr>
-                    <th style={{ textAlign: 'left', padding: '7px 12px', color: C.mutedText, fontWeight: 600, fontSize: 11, borderBottom: `1px solid ${bd}`, whiteSpace: 'nowrap' }}>Agent</th>
+                  <tr style={{ borderBottom: `1px solid rgba(255,255,255,0.06)` }}>
+                    <th style={{ padding: '8px 20px', textAlign: 'left',  fontSize: 10, fontWeight: 700, color: C.dimText, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Agent</th>
                     {QUAL_COLS.map(q => (
-                      <th key={q} style={{ textAlign: 'right', padding: '7px 12px', color: QUAL_COLORS[q], fontWeight: 600, fontSize: 11, borderBottom: `1px solid ${bd}`, whiteSpace: 'nowrap' }}>{q}</th>
+                      <th key={q} style={{ padding: '8px 20px', textAlign: 'right', fontSize: 10, fontWeight: 700, color: QUAL_COLORS[q], textTransform: 'uppercase', letterSpacing: '0.06em' }}>{q}</th>
                     ))}
-                    <th style={{ textAlign: 'right', padding: '7px 12px', color: C.mutedText, fontWeight: 600, fontSize: 11, borderBottom: `1px solid ${bd}` }}>Total</th>
-                    <th style={{ textAlign: 'left', padding: '7px 12px', color: C.mutedText, fontWeight: 600, fontSize: 11, borderBottom: `1px solid ${bd}`, minWidth: 90 }}>Breakdown</th>
+                    <th style={{ padding: '8px 20px', textAlign: 'right', fontSize: 10, fontWeight: 700, color: C.dimText, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Total</th>
+                    <th style={{ padding: '8px 20px', textAlign: 'left',  fontSize: 10, fontWeight: 700, color: C.dimText, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Breakdown</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {[...agentMap.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([agent, qmap], idx) => {
+                  {[...agentMap.entries()].sort((a, b) => {
+                    const ta = [...a[1].values()].reduce((s,v)=>s+v,0)
+                    const tb = [...b[1].values()].reduce((s,v)=>s+v,0)
+                    return tb - ta
+                  }).map(([agent, qmap], idx) => {
                     const total = [...qmap.values()].reduce((s, v) => s + v, 0)
                     return (
-                      <tr key={agent} style={{ background: idx % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.02)' }}>
-                        <td style={{ padding: '7px 12px', color: C.white, whiteSpace: 'nowrap' }}>{agent}</td>
-                        {QUAL_COLS.map(q => (
-                          <td key={q} style={{ padding: '7px 12px', textAlign: 'right', color: (qmap.get(q) ?? 0) > 0 ? QUAL_COLORS[q] : C.dimText, fontWeight: (qmap.get(q) ?? 0) > 0 ? 600 : 400 }}>{qmap.get(q) ?? 0}</td>
-                        ))}
-                        <td style={{ padding: '7px 12px', textAlign: 'right', color: C.mutedText, fontWeight: 600 }}>{total}</td>
-                        <td style={{ padding: '7px 12px' }}>
+                      <tr key={agent} style={{ borderTop: '1px solid rgba(255,255,255,0.03)', background: idx % 2 === 1 ? 'rgba(255,255,255,0.01)' : undefined }}
+                        onMouseEnter={e => (e.currentTarget.style.background = 'rgba(255,255,255,0.03)')}
+                        onMouseLeave={e => (e.currentTarget.style.background = idx % 2 === 1 ? 'rgba(255,255,255,0.01)' : 'transparent')}
+                      >
+                        <td style={{ padding: '9px 20px', fontSize: 12, fontWeight: 600, color: C.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{agent}</td>
+                        {QUAL_COLS.map(q => {
+                          const v = qmap.get(q) ?? 0
+                          return <td key={q} style={{ padding: '9px 20px', textAlign: 'right', fontSize: 13, fontWeight: v > 0 ? 700 : 400, color: v > 0 ? QUAL_COLORS[q] : C.dimText, fontVariantNumeric: 'tabular-nums' }}>{v}</td>
+                        })}
+                        <td style={{ padding: '9px 20px', textAlign: 'right', fontSize: 13, fontWeight: 700, color: C.text, fontVariantNumeric: 'tabular-nums' }}>{total}</td>
+                        <td style={{ padding: '9px 20px' }}>
                           {total > 0 && (
-                            <div style={{ display: 'flex', height: 7, borderRadius: 3, overflow: 'hidden', minWidth: 80 }}>
-                              {QUAL_COLS.map(qk => { const p = total > 0 ? ((qmap.get(qk) ?? 0) / total) * 100 : 0; return p > 0 ? <div key={qk} style={{ width: `${p}%`, background: QUAL_COLORS[qk] }} /> : null })}
+                            <div style={{ display: 'flex', height: 8, borderRadius: 4, overflow: 'hidden', minWidth: 100 }}>
+                              {QUAL_COLS.map(qk => { const p = ((qmap.get(qk) ?? 0) / total) * 100; return p > 0 ? <div key={qk} style={{ width: `${p}%`, background: QUAL_COLORS[qk] }} /> : null })}
                             </div>
                           )}
                         </td>
