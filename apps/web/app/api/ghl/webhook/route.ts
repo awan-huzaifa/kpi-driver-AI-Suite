@@ -12,7 +12,7 @@ export const runtime = "nodejs";
 // X-WH-Signature   → RSA-SHA256 (legacy, deprecated Sep 1 2026)
 
 const GHL_ED25519_PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
-MCowBQYDK2VwAyEAi2HR1srL4o18O8BRa7gVJY7G7bupbN3H9AwJrHCDiOg=
+MCowBQYDK2VwAyEAzhX2Zu2n99HuGVhwjXS13e9gkypdaI/p6YN8XLpFLOY=
 -----END PUBLIC KEY-----`;
 
 const GHL_RSA_PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----

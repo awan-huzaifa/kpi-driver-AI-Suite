@@ -29,8 +29,13 @@ interface StandardFields {
 export async function POST(req: NextRequest) {
   console.log("[kpi:ingest] ── incoming request ──────────────────────────────");
 
-  if (!verifySecret(req.headers.get("x-webhook-secret"))) {
-    console.warn("[kpi:ingest] unauthorized — bad or missing x-webhook-secret");
+  const incomingSecret = req.headers.get("x-webhook-secret");
+  if (!verifySecret(incomingSecret)) {
+    if (!incomingSecret) {
+      console.warn("[kpi:ingest] unauthorized — x-webhook-secret header is missing entirely");
+    } else {
+      console.warn(`[kpi:ingest] unauthorized — header present but value mismatch (incoming length=${incomingSecret.length}, env length=${process.env.KPI_WEBHOOK_SECRET?.length ?? 0})`);
+    }
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
