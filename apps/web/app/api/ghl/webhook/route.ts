@@ -12,6 +12,10 @@ export const runtime = "nodejs";
 // X-WH-Signature   → RSA-SHA256 (legacy, deprecated Sep 1 2026)
 
 const GHL_ED25519_PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAi2HR1srL4o18O8BRa7gVJY7G7bupbN3H9AwJrHCDiOg=
+-----END PUBLIC KEY-----`;
+
+const GHL_ED25519_PUBLIC_KEY_NEW = `-----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEAzhX2Zu2n99HuGVhwjXS13e9gkypdaI/p6YN8XLpFLOY=
 -----END PUBLIC KEY-----`;
 
@@ -33,13 +37,12 @@ T1hhTiaCeIY/OwwwNUY2yvcCAwEAAQ==
 function verifySignature(rawBody: string, headers: { ghl: string | null; legacy: string | null }): boolean {
   try {
     if (headers.ghl && headers.ghl !== "N/A") {
-      const ok = crypto.verify(
-        null,
-        Buffer.from(rawBody, "utf8"),
-        GHL_ED25519_PUBLIC_KEY,
-        Buffer.from(headers.ghl, "base64"),
-      );
-      return ok;
+      const sig = Buffer.from(headers.ghl, "base64");
+      const body = Buffer.from(rawBody, "utf8");
+      const okOld = crypto.verify(null, body, GHL_ED25519_PUBLIC_KEY, sig);
+      if (okOld) return true;
+      const okNew = crypto.verify(null, body, GHL_ED25519_PUBLIC_KEY_NEW, sig);
+      return okNew;
     }
     if (headers.legacy && headers.legacy !== "N/A") {
       const verifier = crypto.createVerify("SHA256");
