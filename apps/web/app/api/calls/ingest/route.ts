@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { scoreCall, type ScoreResult } from "@/lib/sales-coach/anthropic/scorer";
@@ -18,7 +18,7 @@ function verifySecret(header: string | null): boolean {
 interface IngestPayload {
   agent_name:     string;  // rep's full name, matched against users.full_name
   location_id:    string;  // GHL location ID, matched against companies.ghl_sub_account_id
-  contact_id?:    string;  // GHL contact ID — used to compute system facts SF1–SF3
+  contact_id?:    string;  // GHL contact ID â€” used to compute system facts SF1â€“SF3
   agent_phone?:   string;  // stored for reference only
   contact_name?:  string;
   contact_phone?: string;
@@ -33,16 +33,16 @@ interface IngestPayload {
   call_date?:     string;
   lead_source?:   string;
   known_outcome?: string;
-  disposition?:   string;  // rep's stated outcome — used for DISPOSITION_MISMATCH flag
+  disposition?:   string;  // rep's stated outcome â€” used for DISPOSITION_MISMATCH flag
 }
 
 export async function POST(req: NextRequest) {
-  console.log("[ingest] ── incoming request ──────────────────────────");
+  console.log("[ingest] â”€â”€ incoming request â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€");
 
   // 1. Auth
   const secret = req.headers.get("x-webhook-secret");
   if (!verifySecret(secret)) {
-    console.warn("[ingest] unauthorized — bad or missing x-webhook-secret");
+    console.warn("[ingest] unauthorized â€” bad or missing x-webhook-secret");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   console.log("[ingest] auth ok");
@@ -155,7 +155,7 @@ export async function POST(req: NextRequest) {
         return ["T5", "T6", "T7"].includes(toBlock ?? "");
       });
 
-      // SF2: any prior call was made by an ACQ rep — check user_ids
+      // SF2: any prior call was made by an ACQ rep â€” check user_ids
       const priorUserIds = [...new Set(priorCalls.map(c => c.user_id).filter(Boolean))];
       if (priorUserIds.length > 0) {
         const { data: acqUsers } = await admin
@@ -168,11 +168,11 @@ export async function POST(req: NextRequest) {
     }
     console.log("[ingest] system facts:", systemFacts, "from", priorCalls?.length ?? 0, "prior calls for contact:", contact_id);
   } else {
-    console.log("[ingest] skipping system facts —", !contact_id ? "no contact_id in payload" : "not a scorable agent type");
+    console.log("[ingest] skipping system facts â€”", !contact_id ? "no contact_id in payload" : "not a scorable agent type");
   }
 
   // 6. Score the call
-  console.log("[ingest] scoring call — agent_type:", user.agent_type);
+  console.log("[ingest] scoring call â€” agent_type:", user.agent_type);
   let result: ScoreResult;
   try {
     result = await scoreCall(transcript, user.agent_type, {
@@ -311,8 +311,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Failed to save call" }, { status: 500 });
   }
 
-  console.log("[ingest] success — call_id:", call.id);
-  console.log("[ingest] ────────────────────────────────────────────────");
+  console.log("[ingest] success â€” call_id:", call.id);
+  console.log("[ingest] â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€");
 
   if (isScorable && user.company_id) {
     console.log(`[ingest:billing] in=${result._usage.inputTokens} out=${result._usage.outputTokens} charged=$${deductionUsd.toFixed(5)} cost=$${providerCostUsd.toFixed(5)}`);
@@ -356,3 +356,5 @@ export async function POST(req: NextRequest) {
     { status: 200 }
   );
 }
+
+

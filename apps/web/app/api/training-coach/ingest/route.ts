@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { scoreCall, type ScoreResult } from "@/lib/sales-coach/anthropic/scorer";
@@ -19,10 +19,10 @@ function verifySecret(header: string | null): boolean {
 // Shape of Assistable AI's post-call webhook body.
 interface AssistablePayload {
   call_id:            string | null;
-  location_id?:       string | null; // optional — no longer used for company lookup
+  location_id?:       string | null; // optional â€” no longer used for company lookup
   direction:          "inbound" | "outbound" | null;
   to:                 string | null; // AI agent's dedicated number
-  from:               string | null; // rep's phone number — used to resolve user + company
+  from:               string | null; // rep's phone number â€” used to resolve user + company
   recording_url?:     string | null;
   call_time_seconds?: number | null;
   full_transcript:    string | null;
@@ -62,11 +62,11 @@ function fallbackScoreResult(agentType: AgentType, reason: string): ScoreResult 
 }
 
 export async function POST(req: NextRequest) {
-  console.log("[training-coach:ingest] ── incoming request ──────────────────────────");
+  console.log("[training-coach:ingest] â”€â”€ incoming request â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€");
 
   // 1. Auth
   if (!verifySecret(req.headers.get("x-webhook-secret"))) {
-    console.warn("[training-coach:ingest] unauthorized — bad or missing x-webhook-secret");
+    console.warn("[training-coach:ingest] unauthorized â€” bad or missing x-webhook-secret");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -92,7 +92,7 @@ export async function POST(req: NextRequest) {
 
   const admin = createAdminClient();
 
-  // 3. Resolve rep via user_phones — from number is the source of truth for both user + company.
+  // 3. Resolve rep via user_phones â€” from number is the source of truth for both user + company.
   const { data: phoneRow, error: phoneErr } = await admin
     .from("user_phones")
     .select("user_id")
@@ -155,7 +155,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Insufficient wallet balance" }, { status: 402 });
   }
 
-  // 5. Resolve AI agent by its dedicated number — best-effort, never blocks scoring.
+  // 5. Resolve AI agent by its dedicated number â€” best-effort, never blocks scoring.
   let aiAgentId: string | null = null;
   let aiAgentName: string | null = null;
   let aiAgentDescription: string | null = null;
@@ -214,7 +214,7 @@ export async function POST(req: NextRequest) {
                            + (result._usage.inputTokens  / 1_000_000) * costInputPerM
                            + (result._usage.outputTokens / 1_000_000) * costOutputPerM;
 
-  // 8. Save — idempotent on external_call_id (Assistable may retry webhook deliveries)
+  // 8. Save â€” idempotent on external_call_id (Assistable may retry webhook deliveries)
   const { data: call, error: insertErr } = await admin
     .from("training_calls")
     .insert({
@@ -257,7 +257,7 @@ export async function POST(req: NextRequest) {
     .single();
 
   if (insertErr) {
-    // Unique violation on external_call_id → this exact call was already ingested
+    // Unique violation on external_call_id â†’ this exact call was already ingested
     if (insertErr.code === "23505") {
       return NextResponse.json({ success: true, duplicate: true }, { status: 200 });
     }
@@ -299,3 +299,5 @@ export async function POST(req: NextRequest) {
     { status: 200 }
   );
 }
+
+

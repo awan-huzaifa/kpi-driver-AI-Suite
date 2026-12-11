@@ -1,9 +1,9 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { lookupEvent } from "@/lib/kpi/webhook-registry";
 
-// ── Auth ───────────────────────────────────────────────────────────────────────
+// â”€â”€ Auth â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 function verifySecret(header: string | null): boolean {
   const secret = process.env.KPI_WEBHOOK_SECRET;
@@ -15,7 +15,7 @@ function verifySecret(header: string | null): boolean {
   }
 }
 
-// ── Standard field helpers ─────────────────────────────────────────────────────
+// â”€â”€ Standard field helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 interface StandardFields {
   full_name:    string | null;
@@ -24,20 +24,20 @@ interface StandardFields {
   contact_type: string | null;
 }
 
-// ── Handler ────────────────────────────────────────────────────────────────────
+// â”€â”€ Handler â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export async function POST(req: NextRequest) {
-  console.log("[kpi:ingest] ── incoming request ──────────────────────────────");
+  console.log("[kpi:ingest] â”€â”€ incoming request â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€");
   const headersObj: Record<string, string> = {};
   req.headers.forEach((value, key) => { headersObj[key] = key.toLowerCase().includes("secret") ? `[length=${value.length}]` : value; });
   console.log("[kpi:ingest] headers:", JSON.stringify(headersObj));
 
-  const incomingSecret = req.headers.get("x-webhook-secret");
+  const incomingSecret = req.headers.get("x-webhook-token");
   if (!verifySecret(incomingSecret)) {
     if (!incomingSecret) {
-      console.warn("[kpi:ingest] unauthorized — x-webhook-secret header is missing entirely");
+      console.warn("[kpi:ingest] unauthorized â€” x-webhook-token header is missing entirely");
     } else {
-      console.warn(`[kpi:ingest] unauthorized — header present but value mismatch (incoming length=${incomingSecret.length}, env length=${process.env.KPI_WEBHOOK_SECRET?.length ?? 0})`);
+      console.warn(`[kpi:ingest] unauthorized â€” header present but value mismatch (incoming length=${incomingSecret.length}, env length=${process.env.KPI_WEBHOOK_SECRET?.length ?? 0})`);
     }
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -78,10 +78,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Missing required field: contact_id" }, { status: 400 });
   }
 
-  // Unknown types are saved for visibility — never silently dropped
+  // Unknown types are saved for visibility â€” never silently dropped
   const registryEntry = lookupEvent(eventType);
   if (!registryEntry) {
-    console.warn(`[kpi:ingest] unrecognised type "${eventType}" — saving to kpi_unknown_events`);
+    console.warn(`[kpi:ingest] unrecognised type "${eventType}" â€” saving to kpi_unknown_events`);
     const admin = createAdminClient();
     await admin.from("kpi_unknown_events").insert({
       location_id,
@@ -128,7 +128,7 @@ export async function POST(req: NextRequest) {
   return NextResponse.json({ error: "No handler for this event type" }, { status: 500 });
 }
 
-// ── ACQ Lead handler (08.1 Lead Submission Form + 08.2 CSV Lead Submission) ───
+// â”€â”€ ACQ Lead handler (08.1 Lead Submission Form + 08.2 CSV Lead Submission) â”€â”€â”€
 
 async function handleAcqLead(
   cd:          Record<string, unknown>,   // customData
@@ -139,7 +139,7 @@ async function handleAcqLead(
   event_type:  string,
   admin:       ReturnType<typeof createAdminClient>,
 ) {
-  // Sanitize raw value — GHL sends '""' for unset custom fields (not yet created),
+  // Sanitize raw value â€” GHL sends '""' for unset custom fields (not yet created),
   // which arrives as the literal string '""'. Treat those as null.
   const clean = (v: unknown): string | null => {
     if (v === null || v === undefined || v === "" || v === '""') return null;
@@ -188,7 +188,7 @@ async function handleAcqLead(
     contact_email: std.email,
     contact_type:  std.contact_type,
 
-    // customData fields → dedicated columns
+    // customData fields â†’ dedicated columns
     crm_link:               s("crmlink"),
     contact_phone:          s("phone"),
     contact_address:        s("address"),
@@ -241,11 +241,11 @@ async function handleAcqLead(
     return NextResponse.json({ error: "Failed to save event" }, { status: 500 });
   }
 
-  console.log(`[kpi:ingest] saved kpi_event ${inserted.id} — type=acq_leads contact=${contact_id} company=${company_id}`);
+  console.log(`[kpi:ingest] saved kpi_event ${inserted.id} â€” type=acq_leads contact=${contact_id} company=${company_id}`);
   return NextResponse.json({ received: true, event_id: inserted.id }, { status: 200 });
 }
 
-// ── Quality update handler ────────────────────────────────────────────────────
+// â”€â”€ Quality update handler â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 async function handleQualityUpdate(
   cd:          Record<string, unknown>,
@@ -278,15 +278,15 @@ async function handleQualityUpdate(
   }
 
   if (!data?.length) {
-    console.warn(`[kpi:ingest] quality_update — no lead row found for contact=${contact_id}`);
+    console.warn(`[kpi:ingest] quality_update â€” no lead row found for contact=${contact_id}`);
     return NextResponse.json({ received: true, updated: false, reason: "lead_not_found" });
   }
 
-  console.log(`[kpi:ingest] quality updated — contact=${contact_id} quality=${quality} company=${company_id}`);
+  console.log(`[kpi:ingest] quality updated â€” contact=${contact_id} quality=${quality} company=${company_id}`);
   return NextResponse.json({ received: true, updated: true }, { status: 200 });
 }
 
-// ── Score update handler ──────────────────────────────────────────────────────
+// â”€â”€ Score update handler â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 async function handleScoreUpdate(
   cd:          Record<string, unknown>,
@@ -296,7 +296,7 @@ async function handleScoreUpdate(
 ) {
   const raw = cd["score"];
   if (raw === null || raw === undefined || raw === "" || raw === '""') {
-    console.warn(`[kpi:ingest] score_update — missing score value, skipping`);
+    console.warn(`[kpi:ingest] score_update â€” missing score value, skipping`);
     return NextResponse.json({ received: true, updated: false, reason: "missing_score" });
   }
   const score = String(raw).trim();
@@ -315,15 +315,15 @@ async function handleScoreUpdate(
   }
 
   if (!data?.length) {
-    console.warn(`[kpi:ingest] score_update — no lead row found for contact=${contact_id}`);
+    console.warn(`[kpi:ingest] score_update â€” no lead row found for contact=${contact_id}`);
     return NextResponse.json({ received: true, updated: false, reason: "lead_not_found" });
   }
 
-  console.log(`[kpi:ingest] score updated — contact=${contact_id} score=${score} company=${company_id}`);
+  console.log(`[kpi:ingest] score updated â€” contact=${contact_id} score=${score} company=${company_id}`);
   return NextResponse.json({ received: true, updated: true }, { status: 200 });
 }
 
-// ── Stage update handler ──────────────────────────────────────────────────────
+// â”€â”€ Stage update handler â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 async function handleStageUpdate(
   cd:          Record<string, unknown>,
@@ -356,15 +356,15 @@ async function handleStageUpdate(
   }
 
   if (!data?.length) {
-    console.warn(`[kpi:ingest] stage_update — no lead row found for contact=${contact_id}`);
+    console.warn(`[kpi:ingest] stage_update â€” no lead row found for contact=${contact_id}`);
     return NextResponse.json({ received: true, updated: false, reason: "lead_not_found" });
   }
 
-  console.log(`[kpi:ingest] stage updated — contact=${contact_id} stage=${stage} company=${company_id}`);
+  console.log(`[kpi:ingest] stage updated â€” contact=${contact_id} stage=${stage} company=${company_id}`);
   return NextResponse.json({ received: true, updated: true }, { status: 200 });
 }
 
-// ── DISPO lead handler (00.0 - Potential Buyer Created) ───────────────────────
+// â”€â”€ DISPO lead handler (00.0 - Potential Buyer Created) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 async function handleDispoLead(
   cd:          Record<string, unknown>,
@@ -481,6 +481,8 @@ async function handleDispoLead(
     return NextResponse.json({ error: "Failed to save event" }, { status: 500 });
   }
 
-  console.log(`[kpi:ingest] saved kpi_event ${inserted.id} — type=dispo_leads contact=${contact_id} company=${company_id}`);
+  console.log(`[kpi:ingest] saved kpi_event ${inserted.id} â€” type=dispo_leads contact=${contact_id} company=${company_id}`);
   return NextResponse.json({ received: true, event_id: inserted.id }, { status: 200 });
 }
+
+

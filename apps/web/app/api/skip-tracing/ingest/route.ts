@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { autoTopupIfNeeded } from "@/lib/wallet";
@@ -25,10 +25,10 @@ function detectFlowType(body: Record<string, unknown>): { flowType: FlowType; fi
 }
 
 export async function POST(req: NextRequest) {
-  console.log("[skip-tracing:ingest] ── incoming request ──────────────────────────");
+  console.log("[skip-tracing:ingest] â”€â”€ incoming request â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€");
 
   if (!verifySecret(req.headers.get("x-webhook-secret"))) {
-    console.warn("[skip-tracing:ingest] unauthorized — bad or missing x-webhook-secret");
+    console.warn("[skip-tracing:ingest] unauthorized â€” bad or missing x-webhook-secret");
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
 
   const detected = detectFlowType(body);
   if (!detected) {
-    return NextResponse.json({ error: "Missing or unrecognized 'type' field — expected apn, dnc, skiptrace, or address_skiptrace" }, { status: 400 });
+    return NextResponse.json({ error: "Missing or unrecognized 'type' field â€” expected apn, dnc, skiptrace, or address_skiptrace" }, { status: 400 });
   }
   const { flowType, findOwner } = detected;
 
@@ -76,7 +76,7 @@ export async function POST(req: NextRequest) {
   const creditsDeducted = (body.credits_deducted as number)  ?? 0;
   const personsCount    = (body.persons_count    as number)  ?? 0;
 
-  // Fetch per-flow charged prices — prefer company override, fall back to global
+  // Fetch per-flow charged prices â€” prefer company override, fall back to global
   const { data: cfgRows } = await admin
     .from("billing_config")
     .select("st_charged_normal_usd, st_charged_advanced_usd, st_charged_apn_usd, st_charged_dnc_usd, st_normal_rate_usd, st_advanced_rate_usd, st_apn_rate_usd, st_dnc_rate_usd, company_id")
@@ -96,7 +96,7 @@ export async function POST(req: NextRequest) {
     isAdvanced          ? Number(pr?.st_advanced_rate_usd ?? 0.04) :
                           Number(pr?.st_normal_rate_usd   ?? 0.02);
 
-  const deductionUsd = chargedUsdPerHit;  // per hit, not per credit — one webhook = one hit
+  const deductionUsd = chargedUsdPerHit;  // per hit, not per credit â€” one webhook = one hit
 
   console.log(`[skip-tracing:billing] flow=${flowType} advanced=${isAdvanced} charged=$${chargedUsdPerHit.toFixed(5)} cost=$${providerCostUsd.toFixed(5)}`);
 
@@ -106,7 +106,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Insufficient wallet balance" }, { status: 402 });
   }
 
-  // Build log row — common fields
+  // Build log row â€” common fields
   const logRow: Record<string, unknown> = {
     company_id:        company.id,
     contact_id:        contact_id   ?? null,
@@ -159,7 +159,7 @@ export async function POST(req: NextRequest) {
     const { data: newBalance, error: deductErr } = await admin.rpc("deduct_wallet_balance", {
       p_company_id:  company.id,
       p_amount_usd:  deductionUsd,
-      p_description: `Skip trace (${flowType}) — ${creditsDeducted} credit${creditsDeducted !== 1 ? "s" : ""}`,
+      p_description: `Skip trace (${flowType}) â€” ${creditsDeducted} credit${creditsDeducted !== 1 ? "s" : ""}`,
       p_app:         "skip_tracing",
     });
     if (deductErr) console.error("[skip-tracing:ingest] wallet deduction failed:", deductErr.message);
@@ -169,3 +169,5 @@ export async function POST(req: NextRequest) {
   console.log(`[skip-tracing:ingest] saved ${log.id}, type=${flowType}, hit=${hit}, credits=${creditsDeducted}, cost=$${deductionUsd.toFixed(6)}`);
   return NextResponse.json({ success: true, log_id: log.id, flow_type: flowType, hit }, { status: 200 });
 }
+
+

@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logUsage } from "@/lib/ai-usage";
@@ -30,7 +30,7 @@ interface EnrichmentPayload {
 }
 
 export async function POST(req: NextRequest) {
-  console.log("[data-enrichment:ingest] ── incoming request ──────────────────────────");
+  console.log("[data-enrichment:ingest] â”€â”€ incoming request â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€");
 
   if (!verifySecret(req.headers.get("x-webhook-secret"))) {
     console.warn("[data-enrichment:ingest] unauthorized");
@@ -76,7 +76,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Insufficient wallet balance" }, { status: 402 });
   }
 
-  // Fetch charged + provider cost per call — prefer company override, fall back to global
+  // Fetch charged + provider cost per call â€” prefer company override, fall back to global
   const { data: cfgRows } = await admin
     .from("billing_config")
     .select("de_charged_per_call_usd, de_cost_per_call_usd, company_id")
@@ -89,7 +89,7 @@ export async function POST(req: NextRequest) {
 
   console.log(`[data-enrichment:billing] charged=$${deductionUsd.toFixed(6)} cost=$${providerCostUsd.toFixed(6)}/call`);
 
-  // Insert — idempotent on external_id
+  // Insert â€” idempotent on external_id
   const { data: log, error: insertErr } = await admin
     .from("data_enrichment_logs")
     .insert({
@@ -138,3 +138,5 @@ export async function POST(req: NextRequest) {
   console.log(`[data-enrichment:ingest] saved log ${log.id}, ${fields?.length ?? 0} fields, cost $${deductionUsd.toFixed(6)}`);
   return NextResponse.json({ success: true, log_id: log.id }, { status: 200 });
 }
+
+

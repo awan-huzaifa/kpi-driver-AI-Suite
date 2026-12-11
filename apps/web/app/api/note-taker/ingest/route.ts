@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logUsage } from "@/lib/ai-usage";
@@ -43,7 +43,7 @@ interface NoteTakerPayload {
 }
 
 export async function POST(req: NextRequest) {
-  console.log("[note-taker:ingest] ── incoming request ──────────────────────────");
+  console.log("[note-taker:ingest] â”€â”€ incoming request â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€");
 
   if (!verifySecret(req.headers.get("x-webhook-secret"))) {
     console.warn("[note-taker:ingest] unauthorized");
@@ -99,7 +99,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Insufficient wallet balance" }, { status: 402 });
   }
 
-  // Fetch per-component charged prices — prefer company override, fall back to global
+  // Fetch per-component charged prices â€” prefer company override, fall back to global
   const { data: cfgRows } = await admin
     .from("billing_config")
     .select("nt_whisper_charged_per_min, nt_gpt_input_charged_per_m, nt_gpt_output_charged_per_m, nt_whisper_cost_per_min, nt_gpt_input_cost_per_m, nt_gpt_output_cost_per_m, company_id")
@@ -126,7 +126,7 @@ export async function POST(req: NextRequest) {
 
   console.log(`[note-taker:billing] charged=$${deductionUsd.toFixed(5)} cost=$${providerCostUsd.toFixed(5)}`);
 
-  // Insert note_taker_call — idempotent on external_call_id
+  // Insert note_taker_call â€” idempotent on external_call_id
   const { data: call, error: insertErr } = await admin
     .from("note_taker_calls")
     .insert({
@@ -197,3 +197,5 @@ export async function POST(req: NextRequest) {
   console.log(`[note-taker:ingest] saved call ${call.id}, charged $${deductionUsd.toFixed(6)}`);
   return NextResponse.json({ success: true, call_id: call.id }, { status: 200 });
 }
+
+
