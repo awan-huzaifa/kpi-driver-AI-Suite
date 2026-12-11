@@ -27,11 +27,6 @@ interface StandardFields {
 // -- Handler --------------------------------------------------------------------
 
 export async function POST(req: NextRequest) {
-  console.log("[kpi:ingest] -- incoming request ------------------------------");
-  const headersObj: Record<string, string> = {};
-  req.headers.forEach((value, key) => { headersObj[key] = key.toLowerCase().includes("secret") ? `[length=${value.length}]` : value; });
-  console.log("[kpi:ingest] headers:", JSON.stringify(headersObj));
-
   const incomingSecret = req.headers.get("x-webhook-secret");
   if (!verifySecret(incomingSecret)) {
     if (!incomingSecret) {
