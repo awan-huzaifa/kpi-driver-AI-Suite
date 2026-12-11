@@ -28,6 +28,9 @@ interface StandardFields {
 
 export async function POST(req: NextRequest) {
   console.log("[kpi:ingest] ── incoming request ──────────────────────────────");
+  const headersObj: Record<string, string> = {};
+  req.headers.forEach((value, key) => { headersObj[key] = key.toLowerCase().includes("secret") ? `[length=${value.length}]` : value; });
+  console.log("[kpi:ingest] headers:", JSON.stringify(headersObj));
 
   const incomingSecret = req.headers.get("x-webhook-secret");
   if (!verifySecret(incomingSecret)) {
@@ -195,7 +198,7 @@ async function handleAcqLead(
     stage:                  s("stage"),
     pipeline:               s("pipeline"),
     quality:                s("quality"),
-    score:                  n("score"),
+    score:                  s("score"),
     feedback:               s("feedback"),
     agent_name:             s("agent"),
     ghl_user_name:          s("user"),
@@ -293,12 +296,10 @@ async function handleScoreUpdate(
 ) {
   const raw = cd["score"];
   if (raw === null || raw === undefined || raw === "" || raw === '""') {
-    return NextResponse.json({ error: "Missing required field: customData.score" }, { status: 400 });
+    console.warn(`[kpi:ingest] score_update — missing score value, skipping`);
+    return NextResponse.json({ received: true, updated: false, reason: "missing_score" });
   }
-  const score = Number(raw);
-  if (isNaN(score)) {
-    return NextResponse.json({ error: "customData.score must be a number" }, { status: 400 });
-  }
+  const score = String(raw).trim();
 
   const { data, error } = await admin
     .from("kpi_events")
@@ -430,7 +431,7 @@ async function handleDispoLead(
     stage:                  s("stage"),
     pipeline:               s("pipeline"),
     quality:                s("quality"),
-    score:                  n("score"),
+    score:                  s("score"),
     feedback:               s("feedback"),
     agent_name:             s("agent"),
     ghl_user_name:          s("user"),
