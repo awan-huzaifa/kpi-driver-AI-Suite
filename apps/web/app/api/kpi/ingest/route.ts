@@ -27,7 +27,7 @@ interface StandardFields {
 // -- Handler --------------------------------------------------------------------
 
 export async function POST(req: NextRequest) {
-  console.log(“[kpi:ingest] -- incoming request ------------------------------”);
+  console.log("[kpi:ingest] -- incoming request ------------------------------");
   const headersObj: Record<string, string> = {};
   req.headers.forEach((value, key) => { headersObj[key] = key.toLowerCase().includes("secret") ? `[length=${value.length}]` : value; });
   console.log("[kpi:ingest] headers:", JSON.stringify(headersObj));
@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
   const incomingSecret = req.headers.get("x-webhook-secret");
   if (!verifySecret(incomingSecret)) {
     if (!incomingSecret) {
-      console.warn(“[kpi:ingest] unauthorized -- x-webhook-secret header is missing entirely”);
+      console.warn("[kpi:ingest] unauthorized -- x-webhook-secret header is missing entirely");
     } else {
       console.warn(`[kpi:ingest] unauthorized -- header present but value mismatch (incoming length=${incomingSecret.length}, env length=${process.env.KPI_WEBHOOK_SECRET?.length ?? 0})`);
     }
