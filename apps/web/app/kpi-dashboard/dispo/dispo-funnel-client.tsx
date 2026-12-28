@@ -690,8 +690,6 @@ export default function DispoFunnelClient({ kpiEvents, reps }: Props) {
         padding: '16px 36px',
       }}>
         <div>
-          <h1 style={{ fontSize: 26, fontWeight: 800, margin: 0, background: `linear-gradient(90deg, var(--th-label) 0%, ${C.blue} 100%)`, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', letterSpacing: '-0.02em' }}>DISPO Funnel</h1>
-          <p style={{ fontSize: 13, color: 'var(--th-text-muted)', margin: '4px 0 0', letterSpacing: '0.01em' }}>Disposition pipeline · contact-level conversion tracking</p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           {/* KPI / Net KPI toggle */}

@@ -1240,8 +1240,6 @@ export default function AcqFunnelClient({ kpiEvents, callLogs, smsLogs, reps, sp
         padding: '16px 36px',
       }}>
         <div>
-          <h1 style={{ fontSize: 26, fontWeight: 800, margin: 0, background: `linear-gradient(90deg, var(--th-label) 0%, ${C.blue} 100%)`, WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', letterSpacing: '-0.02em' }}>ACQ Funnel</h1>
-          <p style={{ fontSize: 13, color: 'var(--th-text-muted)', margin: '4px 0 0', letterSpacing: '0.01em' }}>Acquisition pipeline · contact-level conversion tracking</p>
         </div>
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', gap: 3, background: 'var(--th-subtle)', borderRadius: 8, padding: 3 }}>
