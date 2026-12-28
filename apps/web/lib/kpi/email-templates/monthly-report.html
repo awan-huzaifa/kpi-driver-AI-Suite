@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KPI Monthly Report — December 2026</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #EEF2F7; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1A2332; -webkit-font-smoothing: antialiased; }
+    .wrapper { max-width: 640px; margin: 32px auto; border-radius: 14px; overflow: hidden; box-shadow: 0 4px 32px rgba(0,0,0,0.12); }
+
+    /* ── Header ─────────────────────────────────────── */
+    .header { background: #0D1C2A; padding: 28px 32px 26px; position: relative; overflow: hidden; }
+    .header::before { content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, #307DC0 0%, #43B749 50%, #FCAF17 100%); }
+    .glow-blue   { position: absolute; top: -50px; right: -50px; width: 220px; height: 220px; border-radius: 50%; background: radial-gradient(circle, rgba(48,125,192,0.14) 0%, transparent 70%); pointer-events: none; }
+    .glow-green  { position: absolute; bottom: -40px; left: 20px; width: 180px; height: 180px; border-radius: 50%; background: radial-gradient(circle, rgba(67,183,73,0.1) 0%, transparent 70%); pointer-events: none; }
+    .header-top { display: flex; justify-content: space-between; align-items: flex-start; }
+    .logo { font-size: 17px; font-weight: 800; color: #fff; letter-spacing: -0.02em; }
+    .logo span { color: #307DC0; }
+    .logo-sub { font-size: 10px; color: #4B6180; font-weight: 600; text-transform: uppercase; letter-spacing: 0.09em; margin-top: 3px; }
+    .report-badge { background: rgba(252,175,23,0.15); border: 1px solid rgba(252,175,23,0.3); border-radius: 6px; padding: 5px 10px; }
+    .report-badge-label { font-size: 9px; font-weight: 700; color: #FCAF17; text-transform: uppercase; letter-spacing: 0.1em; }
+    .report-badge-date  { font-size: 12px; font-weight: 700; color: #fff; margin-top: 1px; }
+    .header-title { margin-top: 22px; }
+    .header-title h1 { font-size: 28px; font-weight: 800; color: #fff; letter-spacing: -0.03em; line-height: 1.1; }
+    .header-title h1 span { color: #FCAF17; }
+    .header-title p { font-size: 12px; color: #64748B; margin-top: 5px; }
+    /* mini sparkline bars in header */
+    .header-sparkline { margin-top: 18px; display: flex; align-items: flex-end; gap: 4px; height: 28px; }
+    .spark-bar { flex: 1; border-radius: 3px 3px 0 0; opacity: 0.6; }
+    .spark-bar.active { opacity: 1; }
+
+    /* ── Body ───────────────────────────────────────── */
+    .body { background: #fff; padding: 0 32px 36px; }
+
+    /* ── Divider ────────────────────────────────────── */
+    .divider { height: 1px; background: #E8EDF3; margin: 0 -32px; }
+
+    /* ── Section ────────────────────────────────────── */
+    .section { padding-top: 26px; }
+    .section-label { font-size: 10px; font-weight: 800; color: #307DC0; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 16px; display: flex; align-items: center; gap: 7px; }
+    .section-label::before { content: ''; display: inline-block; width: 3px; height: 12px; background: #307DC0; border-radius: 2px; }
+    .section-label.green::before  { background: #43B749; }
+    .section-label.green  { color: #2E8A33; }
+    .section-label.yellow::before { background: #FCAF17; }
+    .section-label.yellow { color: #D4921A; }
+    .section-label.red::before    { background: #307DC0; }
+
+    /* ── Big metric row ─────────────────────────────── */
+    .big-metric-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .big-mc { background: #F7F9FC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 14px 14px 12px; }
+    .big-mc.featured { background: linear-gradient(135deg, #0D1C2A 0%, #1a3350 100%); border-color: #307DC0; }
+    .big-mc-num { font-size: 34px; font-weight: 800; color: #0D1C2A; line-height: 1; letter-spacing: -0.04em; }
+    .big-mc.featured .big-mc-num { color: #fff; }
+    .big-mc-label { font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.07em; margin-top: 5px; }
+    .big-mc.featured .big-mc-label { color: #64748B; }
+    .big-mc-delta { margin-top: 6px; display: flex; align-items: center; gap: 5px; }
+    .delta { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 700; padding: 3px 7px; border-radius: 5px; }
+    .delta.up   { background: rgba(67,183,73,0.1);  color: #2E8A33; }
+    .delta.down { background: rgba(237,31,36,0.08); color: #C41A1E; }
+    .delta.flat { background: rgba(154,165,180,0.15); color: #64748B; }
+    .delta-sub  { font-size: 10px; color: #9AA5B4; }
+
+    /* ── Funnel pipeline visual ─────────────────────── */
+    .pipeline { display: flex; flex-direction: column; gap: 0; }
+    .pipeline-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #F3F6F9; }
+    .pipeline-row:last-child { border-bottom: none; }
+    .pipeline-stage { font-size: 12px; font-weight: 500; color: #374151; width: 130px; flex-shrink: 0; }
+    .pipeline-bar-wrap { flex: 1; height: 12px; background: #F0F4F8; border-radius: 6px; overflow: hidden; }
+    .pipeline-bar { height: 100%; border-radius: 6px; }
+    .pipeline-num { font-size: 13px; font-weight: 800; color: #0D1C2A; width: 36px; text-align: right; flex-shrink: 0; }
+    .pipeline-pct { font-size: 11px; width: 36px; text-align: right; flex-shrink: 0; }
+    .pipeline-delta { width: 52px; flex-shrink: 0; display: flex; justify-content: flex-end; }
+
+    /* ── Weekly trend ───────────────────────────────── */
+    .trend-wrap { background: #F7F9FC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 16px; }
+    .trend-title { font-size: 10px; font-weight: 700; color: #9AA5B4; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 14px; }
+    .trend-row { display: flex; justify-content: space-between; align-items: flex-end; height: 60px; gap: 6px; }
+    .trend-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .trend-bar-outer { width: 100%; display: flex; flex-direction: column; justify-content: flex-end; height: 48px; }
+    .trend-bar-inner { width: 100%; border-radius: 3px 3px 0 0; }
+    .trend-label { font-size: 9px; color: #9AA5B4; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+    .trend-num   { font-size: 11px; font-weight: 700; color: #0D1C2A; }
+
+    /* ── Goals vs Actuals ───────────────────────────── */
+    .goal-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid #F3F6F9; }
+    .goal-row:last-child { border-bottom: none; }
+    .goal-name { font-size: 12px; font-weight: 500; color: #374151; flex: 1; }
+    .goal-actual { font-size: 14px; font-weight: 800; color: #0D1C2A; min-width: 40px; text-align: right; }
+    .goal-target { font-size: 11px; color: #9AA5B4; min-width: 60px; text-align: right; }
+    .goal-bar-wrap { width: 90px; height: 7px; background: #F0F4F8; border-radius: 4px; overflow: hidden; }
+    .goal-bar { height: 100%; border-radius: 4px; }
+    .goal-pct { font-size: 11px; font-weight: 700; min-width: 36px; text-align: right; }
+
+    /* ── Rep table ──────────────────────────────────── */
+    .rep-table { width: 100%; border-collapse: collapse; }
+    .rep-table th { font-size: 10px; font-weight: 700; color: #9AA5B4; text-transform: uppercase; letter-spacing: 0.08em; padding: 8px 0; border-bottom: 1px solid #E8EDF3; }
+    .rep-table th:not(:first-child) { text-align: right; }
+    .rep-table td { padding: 9px 0; border-bottom: 1px solid #F3F6F9; vertical-align: middle; }
+    .rep-table tr:last-child td { border-bottom: none; }
+    .rep-av-sm { width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; color: #fff; margin-right: 8px; vertical-align: middle; }
+    .rep-name-cell { font-size: 12px; font-weight: 600; color: #1A2332; white-space: nowrap; }
+    .num-cell { font-size: 13px; font-weight: 700; text-align: right; color: #0D1C2A; }
+    .pct-cell { font-size: 11px; text-align: right; }
+    .rate-pill { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 10px; font-weight: 700; }
+    .rate-green  { background: rgba(67,183,73,0.1);  color: #2E8A33; }
+    .rate-yellow { background: rgba(252,175,23,0.1); color: #D4921A; }
+    .rate-red    { background: rgba(237,31,36,0.08); color: #C41A1E; }
+
+    /* ── CTA ────────────────────────────────────────── */
+    .cta-wrap { margin-top: 28px; text-align: center; }
+    .cta-btn  { display: inline-block; background: linear-gradient(135deg, #307DC0, #2063A0); color: #fff; text-decoration: none; font-size: 13px; font-weight: 700; padding: 13px 32px; border-radius: 8px; letter-spacing: 0.01em; }
+    .cta-sub  { font-size: 11px; color: #9AA5B4; margin-top: 10px; }
+
+    /* ── Footer ─────────────────────────────────────── */
+    .footer { background: #0D1C2A; padding: 18px 32px; display: flex; justify-content: space-between; align-items: center; }
+    .footer-brand { font-size: 12px; font-weight: 700; color: #4B6180; }
+    .footer-brand span { color: #307DC0; }
+    .footer-links { font-size: 11px; color: #4B6180; }
+    .footer-links a { color: #4B6180; text-decoration: none; margin-left: 14px; }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+
+    <!-- ── Header ── -->
+    <div class="header">
+      <div class="glow-blue"></div>
+      <div class="glow-green"></div>
+      <div class="header-top">
+        <div>
+          <div class="logo">KPI<span>Driver</span></div>
+          <div class="logo-sub">Built By RE Investors, For RE Investors</div>
+        </div>
+        <div class="report-badge">
+          <div class="report-badge-label">Monthly Report</div>
+          <div class="report-badge-date">December 2026</div>
+        </div>
+      </div>
+      <div class="header-title">
+        <h1>December <span>2026</span> Report</h1>
+        <p>TCHB &nbsp;·&nbsp; Dec 1–26, 2026 &nbsp;·&nbsp; vs. November 2026</p>
+      </div>
+      <!-- Mini trend (leads per week) -->
+      <div class="header-sparkline">
+        <div class="spark-bar" style="height:38%; background:#307DC0;"><!-- W1 --></div>
+        <div class="spark-bar" style="height:62%; background:#307DC0;"><!-- W2 --></div>
+        <div class="spark-bar" style="height:78%; background:#307DC0;"><!-- W3 --></div>
+        <div class="spark-bar active" style="height:100%; background:#43B749;"><!-- W4 --></div>
+      </div>
+      <div style="display:flex; gap:4px; margin-top:4px;">
+        <span style="flex:1; font-size:9px; color:#4B6180; text-align:center;">W1 (79)</span>
+        <span style="flex:1; font-size:9px; color:#4B6180; text-align:center;">W2 (88)</span>
+        <span style="flex:1; font-size:9px; color:#4B6180; text-align:center;">W3 (81)</span>
+        <span style="flex:1; font-size:9px; color:#43B749; font-weight:700; text-align:center;">W4 (94)</span>
+      </div>
+    </div>
+
+    <!-- ── Body ── -->
+    <div class="body">
+
+      <!-- Big metrics -->
+      <div class="section">
+        <div class="section-label">Month at a Glance</div>
+        <div class="big-metric-grid">
+          <div class="big-mc featured">
+            <div class="big-mc-num">342</div>
+            <div class="big-mc-label">Total Leads</div>
+            <div class="big-mc-delta">
+              <span class="delta up">▲ +15%</span>
+              <span class="delta-sub" style="color:#4B6180;">vs Nov</span>
+            </div>
+          </div>
+          <div class="big-mc">
+            <div class="big-mc-num" style="color:#FCAF17;">79</div>
+            <div class="big-mc-label">Appts Set</div>
+            <div class="big-mc-delta">
+              <span class="delta up">▲ +18%</span>
+              <span class="delta-sub">23% rate</span>
+            </div>
+          </div>
+          <div class="big-mc">
+            <div class="big-mc-num" style="color:#43B749;">11</div>
+            <div class="big-mc-label">Closed Deals</div>
+            <div class="big-mc-delta">
+              <span class="delta up">▲ +10%</span>
+              <span class="delta-sub">3.2% rate</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Secondary row -->
+        <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:10px;">
+          <div style="background:#F7F9FC; border:1px solid #E2E8F0; border-radius:8px; padding:12px 10px; text-align:center;">
+            <div style="font-size:22px; font-weight:800; color:#0D1C2A; letter-spacing:-0.03em;">198</div>
+            <div style="font-size:10px; font-weight:700; color:#9AA5B4; text-transform:uppercase; letter-spacing:0.06em; margin-top:3px;">Assigned</div>
+          </div>
+          <div style="background:#F7F9FC; border:1px solid #E2E8F0; border-radius:8px; padding:12px 10px; text-align:center;">
+            <div style="font-size:22px; font-weight:800; color:#0D1C2A; letter-spacing:-0.03em;">61</div>
+            <div style="font-size:10px; font-weight:700; color:#9AA5B4; text-transform:uppercase; letter-spacing:0.06em; margin-top:3px;">Appts Held</div>
+          </div>
+          <div style="background:#F7F9FC; border:1px solid #E2E8F0; border-radius:8px; padding:12px 10px; text-align:center;">
+            <div style="font-size:22px; font-weight:800; color:#0D1C2A; letter-spacing:-0.03em;">38</div>
+            <div style="font-size:10px; font-weight:700; color:#9AA5B4; text-transform:uppercase; letter-spacing:0.06em; margin-top:3px;">Offers Made</div>
+          </div>
+          <div style="background:#F7F9FC; border:1px solid #E2E8F0; border-radius:8px; padding:12px 10px; text-align:center;">
+            <div style="font-size:22px; font-weight:800; color:#0D1C2A; letter-spacing:-0.03em;">21</div>
+            <div style="font-size:10px; font-weight:700; color:#9AA5B4; text-transform:uppercase; letter-spacing:0.06em; margin-top:3px;">Contracts</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="divider" style="margin-top: 26px;"></div>
+
+      <!-- ACQ Pipeline -->
+      <div class="section">
+        <div class="section-label">ACQ Funnel — Full Pipeline</div>
+        <div class="pipeline">
+          <div class="pipeline-row">
+            <span class="pipeline-stage">Leads In</span>
+            <div class="pipeline-bar-wrap"><div class="pipeline-bar" style="width:100%; background:#307DC0;"></div></div>
+            <span class="pipeline-num">342</span>
+            <span class="pipeline-pct" style="color:#9AA5B4;">—</span>
+            <div class="pipeline-delta"><span class="delta up">▲ 15%</span></div>
+          </div>
+          <div class="pipeline-row">
+            <span class="pipeline-stage">Assigned</span>
+            <div class="pipeline-bar-wrap"><div class="pipeline-bar" style="width:58%; background:#2A6DAA;"></div></div>
+            <span class="pipeline-num">198</span>
+            <span class="pipeline-pct" style="color:#307DC0;">58%</span>
+            <div class="pipeline-delta"><span class="delta up">▲ 14%</span></div>
+          </div>
+          <div class="pipeline-row">
+            <span class="pipeline-stage">Contacted</span>
+            <div class="pipeline-bar-wrap"><div class="pipeline-bar" style="width:48%; background:#1E4E7E;"></div></div>
+            <span class="pipeline-num">164</span>
+            <span class="pipeline-pct">48%</span>
+            <div class="pipeline-delta"><span class="delta up">▲ 11%</span></div>
+          </div>
+          <div class="pipeline-row">
+            <span class="pipeline-stage">Qualified</span>
+            <div class="pipeline-bar-wrap"><div class="pipeline-bar" style="width:33%; background:#3B82C4;"></div></div>
+            <span class="pipeline-num">112</span>
+            <span class="pipeline-pct">33%</span>
+            <div class="pipeline-delta"><span class="delta up">▲ 9%</span></div>
+          </div>
+          <div class="pipeline-row">
+            <span class="pipeline-stage">Appt Set</span>
+            <div class="pipeline-bar-wrap"><div class="pipeline-bar" style="width:23%; background:#FCAF17;"></div></div>
+            <span class="pipeline-num">79</span>
+            <span class="pipeline-pct" style="color:#D4921A;">23%</span>
+            <div class="pipeline-delta"><span class="delta up">▲ 18%</span></div>
+          </div>
+          <div class="pipeline-row">
+            <span class="pipeline-stage">Appt Held</span>
+            <div class="pipeline-bar-wrap"><div class="pipeline-bar" style="width:18%; background:#D99410;"></div></div>
+            <span class="pipeline-num">61</span>
+            <span class="pipeline-pct">18%</span>
+            <div class="pipeline-delta"><span class="delta up">▲ 15%</span></div>
+          </div>
+          <div class="pipeline-row">
+            <span class="pipeline-stage">Offer Made</span>
+            <div class="pipeline-bar-wrap"><div class="pipeline-bar" style="width:11%; background:#43B749;"></div></div>
+            <span class="pipeline-num">38</span>
+            <span class="pipeline-pct">11%</span>
+            <div class="pipeline-delta"><span class="delta up">▲ 22%</span></div>
+          </div>
+          <div class="pipeline-row">
+            <span class="pipeline-stage">Contract</span>
+            <div class="pipeline-bar-wrap"><div class="pipeline-bar" style="width:6%; background:#2E8A33;"></div></div>
+            <span class="pipeline-num">21</span>
+            <span class="pipeline-pct" style="color:#43B749;">6%</span>
+            <div class="pipeline-delta"><span class="delta up">▲ 17%</span></div>
+          </div>
+          <div class="pipeline-row">
+            <span class="pipeline-stage" style="font-weight:700;">Closed</span>
+            <div class="pipeline-bar-wrap"><div class="pipeline-bar" style="width:3%; background:#1a6e21;"></div></div>
+            <span class="pipeline-num" style="color:#43B749;">11</span>
+            <span class="pipeline-pct" style="color:#43B749;">3%</span>
+            <div class="pipeline-delta"><span class="delta up">▲ 10%</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="divider" style="margin-top: 26px;"></div>
+
+      <!-- DISPO funnel -->
+      <div class="section">
+        <div class="section-label green">DISPO Funnel — December</div>
+        <div class="pipeline">
+          <div class="pipeline-row">
+            <span class="pipeline-stage">Showing Set</span>
+            <div class="pipeline-bar-wrap"><div class="pipeline-bar" style="width:100%; background:#307DC0;"></div></div>
+            <span class="pipeline-num">44</span>
+            <span class="pipeline-pct" style="color:#9AA5B4;">—</span>
+            <div class="pipeline-delta"><span class="delta up">▲ 20%</span></div>
+          </div>
+          <div class="pipeline-row">
+            <span class="pipeline-stage">Showing Held</span>
+            <div class="pipeline-bar-wrap"><div class="pipeline-bar" style="width:70%; background:#3B82C4;"></div></div>
+            <span class="pipeline-num">31</span>
+            <span class="pipeline-pct" style="color:#307DC0;">70%</span>
+            <div class="pipeline-delta"><span class="delta up">▲ 11%</span></div>
+          </div>
+          <div class="pipeline-row">
+            <span class="pipeline-stage">Offer Received</span>
+            <div class="pipeline-bar-wrap"><div class="pipeline-bar" style="width:41%; background:#D99410;"></div></div>
+            <span class="pipeline-num">18</span>
+            <span class="pipeline-pct">41%</span>
+            <div class="pipeline-delta"><span class="delta flat">— 0%</span></div>
+          </div>
+          <div class="pipeline-row">
+            <span class="pipeline-stage">Contract Signed</span>
+            <div class="pipeline-bar-wrap"><div class="pipeline-bar" style="width:32%; background:#43B749;"></div></div>
+            <span class="pipeline-num">14</span>
+            <span class="pipeline-pct">32%</span>
+            <div class="pipeline-delta"><span class="delta up">▲ 8%</span></div>
+          </div>
+          <div class="pipeline-row">
+            <span class="pipeline-stage" style="font-weight:700;">Closed</span>
+            <div class="pipeline-bar-wrap"><div class="pipeline-bar" style="width:25%; background:#2E8A33;"></div></div>
+            <span class="pipeline-num" style="color:#43B749;">11</span>
+            <span class="pipeline-pct" style="color:#43B749;">25%</span>
+            <div class="pipeline-delta"><span class="delta up">▲ 10%</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="divider" style="margin-top: 26px;"></div>
+
+      <!-- Goals vs Actuals -->
+      <div class="section">
+        <div class="section-label yellow">Goals vs Actuals — December</div>
+        <div>
+          <div class="goal-row" style="font-size:10px; font-weight:700; color:#9AA5B4; text-transform:uppercase; letter-spacing:0.08em; padding-bottom:6px; border-bottom:1px solid #E8EDF3;">
+            <span class="goal-name">Metric</span>
+            <span class="goal-actual">Actual</span>
+            <span class="goal-target" style="text-align:right;">Goal</span>
+            <span style="width:90px;"></span>
+            <span class="goal-pct">%</span>
+          </div>
+          <div class="goal-row">
+            <span class="goal-name">Total Leads</span>
+            <span class="goal-actual">342</span>
+            <span class="goal-target">300</span>
+            <div class="goal-bar-wrap"><div class="goal-bar" style="width:100%; background:#43B749;"></div></div>
+            <span class="goal-pct" style="color:#43B749;">114%</span>
+          </div>
+          <div class="goal-row">
+            <span class="goal-name">Appts Set</span>
+            <span class="goal-actual">79</span>
+            <span class="goal-target">75</span>
+            <div class="goal-bar-wrap"><div class="goal-bar" style="width:100%; background:#43B749;"></div></div>
+            <span class="goal-pct" style="color:#43B749;">105%</span>
+          </div>
+          <div class="goal-row">
+            <span class="goal-name">Appts Held</span>
+            <span class="goal-actual">61</span>
+            <span class="goal-target">60</span>
+            <div class="goal-bar-wrap"><div class="goal-bar" style="width:100%; background:#43B749;"></div></div>
+            <span class="goal-pct" style="color:#43B749;">102%</span>
+          </div>
+          <div class="goal-row">
+            <span class="goal-name">Offers Made</span>
+            <span class="goal-actual">38</span>
+            <span class="goal-target">40</span>
+            <div class="goal-bar-wrap"><div class="goal-bar" style="width:95%; background:#D4921A;"></div></div>
+            <span class="goal-pct" style="color:#D4921A;">95%</span>
+          </div>
+          <div class="goal-row">
+            <span class="goal-name">Contracts</span>
+            <span class="goal-actual">21</span>
+            <span class="goal-target">20</span>
+            <div class="goal-bar-wrap"><div class="goal-bar" style="width:100%; background:#43B749;"></div></div>
+            <span class="goal-pct" style="color:#43B749;">105%</span>
+          </div>
+          <div class="goal-row">
+            <span class="goal-name" style="font-weight:700;">Closed Deals</span>
+            <span class="goal-actual" style="color:#43B749;">11</span>
+            <span class="goal-target">12</span>
+            <div class="goal-bar-wrap"><div class="goal-bar" style="width:92%; background:#D4921A;"></div></div>
+            <span class="goal-pct" style="color:#D4921A;">92%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="divider" style="margin-top: 26px;"></div>
+
+      <!-- Rep performance -->
+      <div class="section">
+        <div class="section-label">Rep Performance — Full Month</div>
+        <table class="rep-table">
+          <thead>
+            <tr>
+              <th style="text-align:left;">#&nbsp; Rep</th>
+              <th>Leads</th>
+              <th>Appts</th>
+              <th>Contracts</th>
+              <th>Conv %</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <span style="font-size:11px;font-weight:800;color:#FCAF17;margin-right:6px;">#1</span>
+                <span class="rep-av-sm" style="background:linear-gradient(135deg,#307DC0,#1a4f7a);">MT</span>
+                <span class="rep-name-cell">Marcus Thompson</span>
+              </td>
+              <td class="num-cell">24</td>
+              <td class="num-cell" style="color:#D4921A;">12</td>
+              <td class="num-cell" style="color:#43B749;">4</td>
+              <td style="text-align:right;"><span class="rate-pill rate-green">17%</span></td>
+            </tr>
+            <tr>
+              <td>
+                <span style="font-size:11px;font-weight:800;color:#94A3B8;margin-right:6px;">#2</span>
+                <span class="rep-av-sm" style="background:linear-gradient(135deg,#43B749,#2E8A33);">SJ</span>
+                <span class="rep-name-cell">Sarah Johnson</span>
+              </td>
+              <td class="num-cell">19</td>
+              <td class="num-cell" style="color:#D4921A;">11</td>
+              <td class="num-cell" style="color:#43B749;">3</td>
+              <td style="text-align:right;"><span class="rate-pill rate-green">16%</span></td>
+            </tr>
+            <tr>
+              <td>
+                <span style="font-size:11px;font-weight:800;color:#C4844A;margin-right:6px;">#3</span>
+                <span class="rep-av-sm" style="background:linear-gradient(135deg,#8B5CF6,#6D28D9);">DK</span>
+                <span class="rep-name-cell">David Kim</span>
+              </td>
+              <td class="num-cell">17</td>
+              <td class="num-cell" style="color:#D4921A;">10</td>
+              <td class="num-cell" style="color:#43B749;">3</td>
+              <td style="text-align:right;"><span class="rate-pill rate-green">18%</span></td>
+            </tr>
+            <tr>
+              <td>
+                <span style="font-size:11px;font-weight:800;color:#9AA5B4;margin-right:6px;">#4</span>
+                <span class="rep-av-sm" style="background:linear-gradient(135deg,#F59E0B,#D97706);">AR</span>
+                <span class="rep-name-cell">Amanda Ross</span>
+              </td>
+              <td class="num-cell">15</td>
+              <td class="num-cell" style="color:#D4921A;">9</td>
+              <td class="num-cell" style="color:#43B749;">2</td>
+              <td style="text-align:right;"><span class="rate-pill rate-yellow">13%</span></td>
+            </tr>
+            <tr>
+              <td>
+                <span style="font-size:11px;font-weight:800;color:#9AA5B4;margin-right:6px;">#5</span>
+                <span class="rep-av-sm" style="background:linear-gradient(135deg,#EC4899,#9D174D);">JW</span>
+                <span class="rep-name-cell">James Wilson</span>
+              </td>
+              <td class="num-cell">14</td>
+              <td class="num-cell" style="color:#D4921A;">8</td>
+              <td class="num-cell" style="color:#43B749;">2</td>
+              <td style="text-align:right;"><span class="rate-pill rate-yellow">14%</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="divider" style="margin-top: 26px;"></div>
+
+      <!-- Lead sources quality -->
+      <div class="section">
+        <div class="section-label">Campaign Quality — December</div>
+        <table class="rep-table">
+          <thead>
+            <tr>
+              <th style="text-align:left;">Source</th>
+              <th>Leads</th>
+              <th>Appts</th>
+              <th>Conv%</th>
+              <th>Qual Rate</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#307DC0;margin-right:7px;vertical-align:middle;"></span><span class="rep-name-cell">Facebook Ads</span></td>
+              <td class="num-cell">142</td>
+              <td class="num-cell" style="color:#D4921A;">48</td>
+              <td style="text-align:right;"><span class="rate-pill rate-green">34%</span></td>
+              <td style="text-align:right;"><span class="rate-pill rate-green">71%</span></td>
+            </tr>
+            <tr>
+              <td><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#43B749;margin-right:7px;vertical-align:middle;"></span><span class="rep-name-cell">Cold Outreach</span></td>
+              <td class="num-cell">87</td>
+              <td class="num-cell" style="color:#D4921A;">24</td>
+              <td style="text-align:right;"><span class="rate-pill rate-yellow">28%</span></td>
+              <td style="text-align:right;"><span class="rate-pill rate-yellow">58%</span></td>
+            </tr>
+            <tr>
+              <td><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#FCAF17;margin-right:7px;vertical-align:middle;"></span><span class="rep-name-cell">Direct Mail</span></td>
+              <td class="num-cell">54</td>
+              <td class="num-cell" style="color:#D4921A;">11</td>
+              <td style="text-align:right;"><span class="rate-pill rate-yellow">20%</span></td>
+              <td style="text-align:right;"><span class="rate-pill rate-yellow">44%</span></td>
+            </tr>
+            <tr>
+              <td><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#8B5CF6;margin-right:7px;vertical-align:middle;"></span><span class="rep-name-cell">Google PPC</span></td>
+              <td class="num-cell">38</td>
+              <td class="num-cell" style="color:#D4921A;">8</td>
+              <td style="text-align:right;"><span class="rate-pill rate-yellow">21%</span></td>
+              <td style="text-align:right;"><span class="rate-pill rate-red">33%</span></td>
+            </tr>
+            <tr>
+              <td><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#EC4899;margin-right:7px;vertical-align:middle;"></span><span class="rep-name-cell">Referrals</span></td>
+              <td class="num-cell">21</td>
+              <td class="num-cell" style="color:#D4921A;">7</td>
+              <td style="text-align:right;"><span class="rate-pill rate-green">33%</span></td>
+              <td style="text-align:right;"><span class="rate-pill rate-green">100%</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- CTA -->
+      <div class="cta-wrap">
+        <a href="#" class="cta-btn">View Full December Report →</a>
+        <div class="cta-sub">Updated in real-time &nbsp;·&nbsp; kpidriver.com/kpi-dashboard</div>
+      </div>
+
+    </div><!-- /body -->
+
+    <!-- ── Footer ── -->
+    <div class="footer">
+      <div class="footer-brand">KPI<span>Driver</span> &nbsp;·&nbsp; TCHB</div>
+      <div class="footer-links">
+        <a href="#">Unsubscribe</a>
+        <a href="#">Settings</a>
+      </div>
+    </div>
+
+  </div>
+</body>
+</html>

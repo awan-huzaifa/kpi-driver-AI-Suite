@@ -85,18 +85,16 @@ export function CalendarPopup({ value, from, to, onSelect, onClose, compact, ali
     return "normal";
   }
 
-  const BG = "#0b1929";
-
   return (
     <div
       ref={ref}
       style={{
         position: "absolute", zIndex: 9999, top: "calc(100% + 6px)",
         ...(align === "right" ? { right: 0 } : { left: 0 }),
-        background: BG, border: "1px solid rgba(48,125,192,0.25)",
+        background: "var(--th-input-bg)", border: "1px solid var(--th-border-2)",
         borderRadius: compact ? 10 : 14,
         padding: compact ? "10px 10px" : "16px 14px",
-        boxShadow: "0 20px 60px rgba(0,0,0,0.6), 0 4px 16px rgba(0,0,0,0.4)",
+        boxShadow: "0 8px 32px rgba(13,28,42,0.15), 0 2px 8px rgba(13,28,42,0.08)",
         minWidth: compact ? 210 : 260,
         userSelect: "none",
       }}
@@ -106,20 +104,20 @@ export function CalendarPopup({ value, from, to, onSelect, onClose, compact, ali
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: compact ? 8 : 12 }}>
         <button
           onClick={prevMonth}
-          style={{ background: "none", border: "none", cursor: "pointer", color: "#475569", padding: "2px 4px", borderRadius: 6, lineHeight: 1 }}
-          onMouseEnter={(e) => (e.currentTarget.style.color = "#e2e8f0")}
-          onMouseLeave={(e) => (e.currentTarget.style.color = "#475569")}
+          style={{ background: "none", border: "none", cursor: "pointer", color: "var(--th-text-dim)", padding: "2px 4px", borderRadius: 6, lineHeight: 1 }}
+          onMouseEnter={(e) => (e.currentTarget.style.color = "var(--th-text)")}
+          onMouseLeave={(e) => (e.currentTarget.style.color = "var(--th-text-dim)")}
         >
           <ChevronLeft size={compact ? 13 : 15} />
         </button>
-        <span style={{ fontSize: compact ? 11 : 13, fontWeight: 700, color: "#e2e8f0" }}>
+        <span style={{ fontSize: compact ? 11 : 13, fontWeight: 700, color: "var(--th-text)" }}>
           {MONTH_NAMES[viewMonth]} {viewYear}
         </span>
         <button
           onClick={nextMonth}
-          style={{ background: "none", border: "none", cursor: "pointer", color: "#475569", padding: "2px 4px", borderRadius: 6, lineHeight: 1 }}
-          onMouseEnter={(e) => (e.currentTarget.style.color = "#e2e8f0")}
-          onMouseLeave={(e) => (e.currentTarget.style.color = "#475569")}
+          style={{ background: "none", border: "none", cursor: "pointer", color: "var(--th-text-dim)", padding: "2px 4px", borderRadius: 6, lineHeight: 1 }}
+          onMouseEnter={(e) => (e.currentTarget.style.color = "var(--th-text)")}
+          onMouseLeave={(e) => (e.currentTarget.style.color = "var(--th-text-dim)")}
         >
           <ChevronRight size={compact ? 13 : 15} />
         </button>
@@ -128,7 +126,7 @@ export function CalendarPopup({ value, from, to, onSelect, onClose, compact, ali
       {/* Day-of-week headers */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: compact ? 1 : 2, marginBottom: compact ? 2 : 4 }}>
         {DAY_NAMES.map((d) => (
-          <div key={d} style={{ textAlign: "center", fontSize: 9, fontWeight: 700, color: "#334155", paddingBottom: compact ? 2 : 4 }}>{d}</div>
+          <div key={d} style={{ textAlign: "center", fontSize: 9, fontWeight: 700, color: "var(--th-text-muted)", paddingBottom: compact ? 2 : 4 }}>{d}</div>
         ))}
       </div>
 
@@ -155,8 +153,8 @@ export function CalendarPopup({ value, from, to, onSelect, onClose, compact, ali
                            : "transparent",
                 color: isSelected ? "#fff"
                      : isToday    ? "#307DC0"
-                     : isRange    ? "rgba(255,255,255,0.8)"
-                     : "#94a3b8",
+                     : isRange    ? "var(--th-text)"
+                     : "var(--th-text-dim)",
                 outline: isToday && !isSelected ? "1px solid rgba(48,125,192,0.4)" : "none",
               }}
               onMouseEnter={(e) => {
@@ -175,7 +173,7 @@ export function CalendarPopup({ value, from, to, onSelect, onClose, compact, ali
       </div>
 
       {/* Today shortcut */}
-      <div style={{ marginTop: compact ? 8 : 12, borderTop: "1px solid rgba(255,255,255,0.06)", paddingTop: compact ? 7 : 10, textAlign: "center" }}>
+      <div style={{ marginTop: compact ? 8 : 12, borderTop: "1px solid var(--th-border)", paddingTop: compact ? 7 : 10, textAlign: "center" }}>
         <button
           onClick={() => { onSelect(toYMD(now)); onClose(); }}
           style={{
@@ -214,21 +212,21 @@ function DateField({ label, value, from, to, onChange }: DateFieldProps) {
         style={{
           display: "flex", alignItems: "center", gap: 7,
           padding: "6px 12px", borderRadius: 9,
-          background: "#0b1929",
-          border: `1px solid ${open ? "rgba(48,125,192,0.5)" : "rgba(48,125,192,0.25)"}`,
+          background: "var(--th-input-bg)",
+          border: `1px solid ${open ? "rgba(48,125,192,0.5)" : "var(--th-border-2)"}`,
           boxShadow: open ? "0 0 0 1px rgba(48,125,192,0.15)" : "none",
           cursor: "pointer", whiteSpace: "nowrap",
           transition: "all 0.15s",
         }}
       >
-        <span style={{ fontSize: 9, fontWeight: 700, color: "#475569", textTransform: "uppercase", letterSpacing: "0.08em" }}>
+        <span style={{ fontSize: 9, fontWeight: 700, color: "var(--th-text-muted)", textTransform: "uppercase", letterSpacing: "0.08em" }}>
           {label}
         </span>
-        <span style={{ width: 1, height: 12, background: "rgba(255,255,255,0.1)", flexShrink: 0 }} />
-        <span style={{ fontSize: 12, fontWeight: 500, color: value ? "#e2e8f0" : "#475569" }}>
+        <span style={{ width: 1, height: 12, background: "var(--th-border)", flexShrink: 0 }} />
+        <span style={{ fontSize: 12, fontWeight: 500, color: value ? "var(--th-text)" : "var(--th-text-dim)" }}>
           {value ? fmtDisplay(value) : "Pick date"}
         </span>
-        <Calendar size={11} style={{ color: "#475569", flexShrink: 0 }} />
+        <Calendar size={11} style={{ color: "var(--th-text-dim)", flexShrink: 0 }} />
       </button>
 
       {open && (
@@ -312,7 +310,7 @@ export default function DateRangePicker({
       {/* Preset pills */}
       <div style={{
         display: "flex", borderRadius: 10, overflow: "hidden",
-        border: "1px solid rgba(255,255,255,0.08)",
+        border: "1px solid var(--th-border)",
         width: "fit-content",
       }}>
         {DATE_PRESETS.map((p, i) => (
@@ -323,12 +321,13 @@ export default function DateRangePicker({
               padding: "6px 11px", fontSize: 11, fontWeight: 600,
               cursor: "pointer", border: "none",
               borderRight: i < DATE_PRESETS.length - 1
-                ? "1px solid rgba(255,255,255,0.06)"
+                ? "1px solid var(--th-border)"
                 : "none",
+              borderRadius: i === 0 ? "6px 0 0 6px" : i === DATE_PRESETS.length - 1 ? "0 6px 6px 0" : 0,
               transition: "background 0.15s, color 0.15s",
               whiteSpace: "nowrap",
               background: period === p.value ? `${activeColor}22` : "transparent",
-              color:      period === p.value ? activeColor : "#94a3b8",
+              color:      period === p.value ? activeColor : "var(--th-text-dim)",
             }}
           >
             {p.label}
@@ -346,7 +345,7 @@ export default function DateRangePicker({
             to={customTo}
             onChange={onCustomFrom}
           />
-          <span style={{ fontSize: 11, color: "#334155" }}>→</span>
+          <span style={{ fontSize: 11, color: "var(--th-text-dim)" }}>→</span>
           <DateField
             label="To"
             value={customTo}

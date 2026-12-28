@@ -1,9 +1,23 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { Barlow, Barlow_Condensed } from 'next/font/google'
 import PlatformSidebar from '@/components/platform/PlatformSidebar'
 import ContentShell from '@/components/kpi-dashboard/layout/ContentShell'
 import type { Access } from '@/components/platform/app-data'
+
+const barlow = Barlow({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700', '800'],
+  variable: '--font-body',
+  display: 'swap',
+})
+const barlowCondensed = Barlow_Condensed({
+  subsets: ['latin'],
+  weight: ['600', '700', '800'],
+  variable: '--font-display',
+  display: 'swap',
+})
 
 export default async function KpiDashboardLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient()
@@ -45,7 +59,19 @@ export default async function KpiDashboardLayout({ children }: { children: React
   }
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', background: '#0D1C2A' }}>
+    <div
+      className={`kpi-root ${barlow.variable} ${barlowCondensed.variable}`}
+      style={{
+        display: 'flex', minHeight: '100vh', width: '100%', maxWidth: '100vw', overflowX: 'hidden',
+        background: 'var(--th-bg)',
+        fontFamily: 'var(--font-body), "Helvetica Neue", Helvetica, Arial, sans-serif',
+      }}
+    >
+      <style>{`
+        .kpi-h1, .kpi-h2 { font-family: var(--font-display), "Arial Narrow", Arial, sans-serif !important; }
+        .kpi-root h1, .kpi-root h2 { font-family: var(--font-display), "Arial Narrow", Arial, sans-serif; }
+        .kpi-root * { font-family: var(--font-body), "Helvetica Neue", Arial, sans-serif; }
+      `}</style>
       <PlatformSidebar
         user={{ email: profile?.email ?? user.email ?? '', fullName: profile?.full_name ?? null }}
         access={access}

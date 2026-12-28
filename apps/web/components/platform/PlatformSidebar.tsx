@@ -316,7 +316,8 @@ export default function PlatformSidebar({ user, access, accessRole, isQa, kpiSou
     <aside style={{
       position: 'fixed', top: 0, left: 0, bottom: 0,
       width: 248,
-      background: `linear-gradient(180deg, rgba(252,175,23,0.05) 0%, ${C.sidebar} 14%, ${C.sidebar} 82%, rgba(67,183,73,0.06) 100%)`,
+      backgroundColor: C.sidebar,
+      backgroundImage: `linear-gradient(180deg, rgba(252,175,23,0.06) 0%, transparent 14%, transparent 82%, rgba(67,183,73,0.07) 100%)`,
       borderRight: `1px solid ${C.border}`,
       display: 'flex', flexDirection: 'column',
       zIndex: 40, overflowY: 'auto',

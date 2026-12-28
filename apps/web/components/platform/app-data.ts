@@ -120,7 +120,6 @@ export const APP_REGISTRY: AppEntry[] = [
     features: ['ACQ & DISPO Funnel Tracking', 'Live Conversion Ratios', 'Per-Rep Leaderboard'],
     href: '/kpi-dashboard', icon: TrendingUp, accessKey: 'kpiDashboard', accentRgb: '252,175,23',
     subNav: [
-      { href: '/kpi-dashboard',             label: 'Overview',     icon: LayoutDashboard, exact: true              },
       { href: '/kpi-dashboard/acq',         label: 'ACQ Funnel',   icon: BarChart3                             },
       { href: '/kpi-dashboard/dispo',       label: 'DISPO Funnel', icon: BarChart2                             },
       { href: '/kpi-dashboard/leaderboard', label: 'Leaderboard',  icon: Trophy                                },

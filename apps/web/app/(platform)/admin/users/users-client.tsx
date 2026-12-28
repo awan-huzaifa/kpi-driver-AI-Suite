@@ -374,6 +374,7 @@ export default function UsersClient({ users, companies, currentUserId, accessRol
         app_data_enrichment: editForm.app_data_enrichment,
         app_skip_tracing:    editForm.app_skip_tracing,
         is_qa:               editForm.is_qa,
+        ...(isSuperAdmin && { full_name: editForm.full_name, email: editForm.email }),
       });
       setEditTarget(null);
     } catch (e) {
@@ -763,6 +764,29 @@ export default function UsersClient({ users, companies, currentUserId, accessRol
                 onChange={handleAvatarChange}
               />
             </div>
+
+            {/* Name + Email — super_admin only */}
+            {isSuperAdmin && (
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <Label>Full Name</Label>
+                  <Input
+                    placeholder="Jane Smith"
+                    value={editForm.full_name}
+                    onChange={(e) => setEditForm({ ...editForm, full_name: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <Label>Email</Label>
+                  <Input
+                    type="email"
+                    placeholder="rep@company.com"
+                    value={editForm.email}
+                    onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+                  />
+                </div>
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-3">
               <div>

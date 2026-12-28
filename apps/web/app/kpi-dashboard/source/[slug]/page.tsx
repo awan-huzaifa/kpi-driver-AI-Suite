@@ -18,7 +18,7 @@ export default async function SourceKpiPage({ params }: Props) {
     .eq('id', user.id)
     .single()
 
-  if (!profile?.company_id) return <SourceClient categoryName="" kpiEvents={[]} leadSources={[]} />
+  if (!profile?.company_id) return <SourceClient categoryName="" kpiEvents={[]} leadSources={[]} salesRepNames={[]} />
 
   const { slug } = await params
   const categoryName = decodeURIComponent(slug)
@@ -37,9 +37,19 @@ export default async function SourceKpiPage({ params }: Props) {
 
   const leadSources = catRows.map(r => r.lead_source)
 
+  // Fetch ACQ + FUS rep names for this company
+  const { data: salesReps } = await admin
+    .from('users')
+    .select('full_name')
+    .eq('company_id', profile.company_id)
+    .in('agent_type', ['acq', 'fus'])
+    .eq('is_active', true)
+
+  const salesRepNames = (salesReps ?? []).map(r => r.full_name as string).filter(Boolean)
+
   const { data: rawEvents } = await admin
     .from('kpi_events')
-    .select('id, contact_id, kpi_name, kpi_type, occurred_at, contact_name, user_id, contact_type, lead_source, users(full_name)')
+    .select('id, contact_id, kpi_name, kpi_type, occurred_at, contact_name, user_id, contact_type, lead_source, quality, acq_manager, agent_name, ghl_user_name, users(full_name)')
     .eq('company_id', profile.company_id)
     .eq('archived', false)
     .in('lead_source', leadSources)
@@ -47,17 +57,21 @@ export default async function SourceKpiPage({ params }: Props) {
     .order('occurred_at', { ascending: false })
 
   const kpiEvents = (rawEvents ?? []).map(r => ({
-    id:           r.id,
-    contact_id:   r.contact_id,
-    kpi_name:     r.kpi_name,
-    kpi_type:     r.kpi_type,
-    occurred_at:  r.occurred_at,
-    contact_name: r.contact_name ?? null,
-    user_id:      r.user_id ?? null,
-    contact_type: r.contact_type ?? null,
-    lead_source:  r.lead_source ?? null,
-    rep_name:     (r.users as any)?.full_name ?? null,
+    id:            r.id,
+    contact_id:    r.contact_id,
+    kpi_name:      (r.kpi_name as string).toLowerCase().replace(/[\s-]+/g, '_'),
+    kpi_type:      r.kpi_type,
+    occurred_at:   r.occurred_at,
+    contact_name:  r.contact_name  ?? null,
+    user_id:       r.user_id       ?? null,
+    contact_type:  r.contact_type  ?? null,
+    lead_source:   r.lead_source   ?? null,
+    quality:       r.quality       ?? null,
+    acq_manager:   r.acq_manager   ?? null,
+    agent_name:    r.agent_name    ?? null,
+    ghl_user_name: r.ghl_user_name ?? null,
+    rep_name:      (r.users as any)?.full_name ?? null,
   }))
 
-  return <SourceClient categoryName={categoryName} kpiEvents={kpiEvents} leadSources={leadSources} />
+  return <SourceClient categoryName={categoryName} kpiEvents={kpiEvents} leadSources={leadSources} salesRepNames={salesRepNames} />
 }

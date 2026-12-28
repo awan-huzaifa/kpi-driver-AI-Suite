@@ -93,13 +93,15 @@ export interface UpdateUserData {
   app_data_enrichment: boolean;
   app_skip_tracing:    boolean;
   is_qa:              boolean;
+  full_name?:         string;
+  email?:             string;
 }
 
 export async function updateUser(userId: string, data: UpdateUserData) {
   const caller = await getCallerProfile();
   const admin = createAdminClient();
 
-  let query = admin.from("users").update({
+  const profileUpdate: Record<string, unknown> = {
     access_role:        data.role,
     agent_type:         data.agent_type,
     app_underwriting:   data.app_underwriting,
@@ -109,14 +111,28 @@ export async function updateUser(userId: string, data: UpdateUserData) {
     app_data_enrichment: data.app_data_enrichment,
     app_skip_tracing:    data.app_skip_tracing,
     is_qa:              data.role === "admin" ? data.is_qa : false,
-  }).eq("id", userId);
+  };
 
+  if (caller.access_role === "super_admin") {
+    if (data.full_name !== undefined) profileUpdate.full_name = data.full_name.trim() || null;
+    if (data.email !== undefined && data.email.trim()) profileUpdate.email = data.email.trim();
+  }
+
+  let query = admin.from("users").update(profileUpdate).eq("id", userId);
   if (caller.access_role === "admin") {
     query = query.eq("company_id", caller.company_id!);
   }
-
   const { error } = await query;
   if (error) throw new Error(error.message);
+
+  // Update email in Supabase auth (super_admin only), skip verification
+  if (caller.access_role === "super_admin" && data.email?.trim()) {
+    const { error: authErr } = await admin.auth.admin.updateUserById(userId, {
+      email: data.email.trim(),
+      email_confirm: true,
+    });
+    if (authErr) throw new Error(authErr.message);
+  }
 
   revalidatePath("/admin/users");
 }

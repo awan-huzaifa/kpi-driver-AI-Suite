@@ -1,16 +1,16 @@
 export const C = {
-  blue:      '#307DC0',
+  blue:      '#4a9be6',  // kpidriver.com --blue
   green:     '#43B749',
-  dark:      '#0D1C2A',
+  dark:      '#070b11',  // kpidriver.com --ink (page bg)
   red:       '#ED1F24',
   yellow:    '#FCAF17',
   white:     '#FFFFFF',
-  sidebar:   '#091523',
-  card:      '#0F2032',
-  border:    'rgba(48,125,192,0.12)',
-  activeBg:  'rgba(48,125,192,0.10)',
-  dimText:   '#4a6080',
-  mutedText: '#7a94b0',
-  bodyText:  '#a8bfd4',
-  text:      '#E7EEF6', // soft off-white for primary body text — reserve pure white for headings/key numbers
+  sidebar:   '#0d1c2a',  // kpidriver.com --navy
+  card:      '#0d141d',  // kpidriver.com --panel
+  border:    'rgba(255,255,255,0.1)',  // kpidriver.com --line
+  activeBg:  'rgba(74,155,230,0.12)',
+  dimText:   '#4b5b70',  // kpidriver.com --navy-muted
+  mutedText: '#9ba9bb',  // kpidriver.com --muted
+  bodyText:  '#9ba9bb',
+  text:      '#e9eef5',  // kpidriver.com --text
 }

@@ -2,10 +2,15 @@
 
 import { useState, useTransition, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
-import { Trash2, Plus, SlidersHorizontal, Tag, AlertCircle, Pencil, Check, X, Clock } from 'lucide-react'
+import { Trash2, Plus, SlidersHorizontal, Tag, AlertCircle, Clock, ChevronDown } from 'lucide-react'
 import { C } from '@/components/platform/brand'
-import { saveMapping, deleteMapping, renameCategory } from '@/app/actions/kpi/lead-source-categories'
+import { saveMapping, deleteMapping } from '@/app/actions/kpi/lead-source-categories'
 import { saveSpeedGoals, type SpeedGoals } from '@/app/actions/kpi/speed-goals'
+import { saveRepTarget, type RepTargets } from '@/app/actions/kpi/rep-targets'
+import { savePinnedMetrics } from '@/app/actions/kpi/pinned-metrics'
+import { DEFAULT_SPEED_KEYS } from '@/lib/kpi/pinned-metrics-config'
+
+const LEAD_SOURCE_CATEGORIES = ['PPC', 'SEO', 'PPL', 'CC', 'SMS', 'DM', 'FB', 'IG', 'CE'] as const
 
 interface Mapping { id: string; category_name: string; lead_source: string }
 interface Company  { id: string; name: string }
@@ -17,7 +22,52 @@ interface Props {
   mappings:     Mapping[]
   unmapped:     string[]
   speedGoals:   SpeedGoals
+  repTargets:    RepTargets
+  pinnedMetrics: string[]
 }
+
+const MAX_PINNED = 5
+
+const ALL_METRICS = [
+  { key: 'lead',                        label: 'Total Leads'          },
+  { key: 'lead_assigned',               label: 'Lead Assigned'        },
+  { key: 'live_transfer_successful',    label: 'Live Transfer ✓'      },
+  { key: 'live_transfer_unsuccessful',  label: 'Live Transfer ✗'      },
+  { key: 'appointment_set',             label: 'Appt Set'             },
+  { key: 'appointment_held',            label: 'Appt Held'            },
+  { key: 'no_show',                     label: 'No Show'              },
+  { key: 'appointment_cancelled',       label: 'Appt Cancelled'       },
+  { key: 'offer_made',                  label: 'Offer Made'           },
+  { key: 'rejected_offer',              label: 'Offer Rejected'       },
+  { key: 'contract_sent',               label: 'Contract Sent'        },
+  { key: 'contract_rejected',           label: 'Contract Rejected'    },
+  { key: 'contract_signed',             label: 'Contract Signed'      },
+  { key: 'closed_deal',                 label: 'Closed Deal'          },
+  { key: 'cancelled_deal',              label: 'Cancelled Deal'       },
+  { key: 'contact_rate',                label: 'Contact Rate'         },
+  { key: 'speed_to_first_contact',      label: 'Speed to Lead'        },
+]
+
+const ALL_KPI_STAGES = [
+  { key: 'lead',                        label: 'Lead'                   },
+  { key: 'lead_assigned',               label: 'Lead Assigned'          },
+  { key: 'appointment_set',             label: 'Appointment Set'        },
+  { key: 'appointment_held',            label: 'Appointment Held'       },
+  { key: 'appointment_cancelled',       label: 'Appointment Canceled'   },
+  { key: 'no_show',                     label: 'No Show'                },
+  { key: 'live_transfer_successful',    label: 'Live Transfer Successful'},
+  { key: 'live_transfer_unsuccessful',  label: 'Live Transfer Unsuccessful'},
+  { key: 'offer_made',                  label: 'Offer Made'             },
+  { key: 'rejected_offer',              label: 'Offer Rejected'         },
+  { key: 'contract_sent',               label: 'Contract Sent'          },
+  { key: 'contract_rejected',           label: 'Contract Rejected'      },
+  { key: 'contract_signed',             label: 'Contract Signed'        },
+  { key: 'closed_deal',                 label: 'Closed'                 },
+  { key: 'cancelled_deal',              label: 'Canceled'               },
+]
+
+const FUS_STAGES = ALL_KPI_STAGES
+const ACQ_STAGES = ALL_KPI_STAGES
 
 const FUNNEL_STAGES = [
   { key: 'lead',                     label: 'Lead'            },
@@ -47,16 +97,17 @@ export default function SettingsClient({
   mappings: initialMappings,
   unmapped: initialUnmapped,
   speedGoals: initialSpeedGoals,
+  repTargets: initialRepTargets,
+  pinnedMetrics: initialPinnedMetrics,
 }: Props) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
+  const [activeTab, setActiveTab] = useState<'lead-sources' | 'acq-goals' | 'fus-goals' | 'speed-goals'>('lead-sources')
   const [mappings, setMappings] = useState<Mapping[]>(initialMappings)
   const [unmapped, setUnmapped] = useState<string[]>(initialUnmapped)
   const [drafts,      setDrafts]      = useState<Record<string, string>>({})
   const [error,       setError]       = useState<string | null>(null)
   const [saved,       setSaved]       = useState<string | null>(null)
-  const [renamingCat, setRenamingCat] = useState<string | null>(null)
-  const [renameVal,   setRenameVal]   = useState('')
 
   // Unit helpers — shared by speed KPI goals and activity goals
   function detectUnit(hours: number | undefined): 'min' | 'hr' | 'day' {
@@ -107,6 +158,61 @@ export default function SettingsClient({
   const initSfcUnit  = detectUnit(initSfcHours)
   const [sfcUnit,  setSfcUnit]  = useState<'min' | 'hr' | 'day'>(initSfcUnit)
   const [sfcDraft, setSfcDraft] = useState<string>(toDisplayValue(initSfcHours, initSfcUnit))
+
+  // Rep KPI Targets
+  const [repDrafts,     setRepDrafts]     = useState<Record<string, string>>(() =>
+    Object.fromEntries(Object.entries(initialRepTargets).map(([k, v]) => [k, String(v)]))
+  )
+  const [repSavedKeys,  setRepSavedKeys]  = useState<Set<string>>(new Set())
+  const [repSavingKeys, setRepSavingKeys] = useState<Set<string>>(new Set())
+  const [repError,      setRepError]      = useState<string | null>(null)
+
+  // Pinned speed keys
+  const [pinnedKeys,    setPinnedKeys]    = useState<string[]>(initialPinnedMetrics.length > 0 ? initialPinnedMetrics : DEFAULT_SPEED_KEYS)
+  const [pinnedSaving,  setPinnedSaving]  = useState(false)
+  const [pinnedSaved,   setPinnedSaved]   = useState(false)
+  const [pinnedError,   setPinnedError]   = useState<string | null>(null)
+
+  function togglePin(key: string) {
+    setPinnedKeys(prev => {
+      if (prev.includes(key)) return prev.filter(k => k !== key)
+      if (prev.length >= MAX_PINNED) return prev
+      return [...prev, key]
+    })
+  }
+
+  async function handleSavePinned() {
+    if (!companyId) return
+    setPinnedSaving(true)
+    setPinnedError(null)
+    try {
+      const res = await savePinnedMetrics(companyId, pinnedKeys)
+      if (res.error) { setPinnedError(res.error); return }
+      setPinnedSaved(true)
+      setTimeout(() => setPinnedSaved(false), 2000)
+      router.refresh()
+    } catch (e: any) { setPinnedError(e.message) }
+    finally { setPinnedSaving(false) }
+  }
+
+  async function handleSaveRepTarget(repType: 'fus' | 'acq', stageKey: string, rawValue: string) {
+    if (!companyId) return
+    const key = `${repType}:${stageKey}`
+    const val = rawValue !== '' && Number(rawValue) > 0 ? Math.round(Number(rawValue)) : null
+    const prev = initialRepTargets[key] ?? null
+    if (val === prev) return
+    if (val === null && prev === null) return
+    setRepSavingKeys(k => new Set(k).add(key))
+    setRepError(null)
+    try {
+      const res = await saveRepTarget(companyId, repType, stageKey, val)
+      if (res.error) { setRepError(res.error); return }
+      setRepSavedKeys(k => new Set(k).add(key))
+      setTimeout(() => setRepSavedKeys(k => { const n = new Set(k); n.delete(key); return n }), 2000)
+      router.refresh()
+    } catch (e: any) { setRepError(e.message) }
+    finally { setRepSavingKeys(k => { const n = new Set(k); n.delete(key); return n }) }
+  }
 
   async function handleSaveActivity(key: string, rawValue: string, unit?: 'min' | 'hr' | 'day') {
     if (!companyId) return
@@ -190,25 +296,6 @@ const existingCategories = useMemo(() =>
     })
   }
 
-  function startRename(cat: string) {
-    setRenamingCat(cat)
-    setRenameVal(cat)
-  }
-
-  async function handleRename(oldName: string) {
-    const newName = renameVal.trim()
-    if (!newName || newName === oldName || !companyId) { setRenamingCat(null); return }
-    setError(null)
-    startTransition(async () => {
-      try {
-        await renameCategory(companyId, oldName, newName)
-        setMappings(prev => prev.map(m => m.category_name === oldName ? { ...m, category_name: newName } : m))
-        setRenamingCat(null)
-        router.refresh()
-      } catch (e: any) { setError(e.message) }
-    })
-  }
-
   async function handleDelete(mapping: Mapping) {
     setError(null)
     startTransition(async () => {
@@ -274,6 +361,41 @@ const existingCategories = useMemo(() =>
         )}
       </div>
 
+      {/* ── Tab toggle ── */}
+      {(() => {
+        const tabs: { key: typeof activeTab; label: string }[] = [
+          { key: 'lead-sources', label: 'Lead Sources' },
+          { key: 'acq-goals',    label: 'ACQ Goals'    },
+          { key: 'fus-goals',    label: 'FUS Goals'    },
+          { key: 'speed-goals',  label: 'Speed Goals'  },
+        ]
+        return (
+          <div style={{
+            display: 'flex', gap: 4, marginBottom: 24,
+            background: 'rgba(255,255,255,0.04)', border: `1px solid ${C.border}`,
+            borderRadius: 10, padding: 4,
+          }}>
+            {tabs.map(tab => (
+              <button
+                key={tab.key}
+                onClick={() => setActiveTab(tab.key)}
+                style={{
+                  flex: 1, padding: '8px 12px', border: 'none', borderRadius: 7,
+                  fontSize: 13, fontWeight: 700, cursor: 'pointer', transition: 'all 0.15s',
+                  background: activeTab === tab.key
+                    ? 'linear-gradient(135deg, rgba(48,125,192,0.3), rgba(48,125,192,0.15))'
+                    : 'transparent',
+                  color: activeTab === tab.key ? C.white : C.dimText,
+                  boxShadow: activeTab === tab.key ? `0 0 0 1px rgba(48,125,192,0.4)` : 'none',
+                }}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        )
+      })()}
+
       {/* Super admin company picker */}
       {isSuperAdmin && (
         <div style={{ background: C.card, border: `1px solid ${bd}`, borderRadius: 12, padding: '16px 20px', marginBottom: 24 }}>
@@ -317,6 +439,9 @@ const existingCategories = useMemo(() =>
       {/* ── Two-column layout ── */}
       {companyId && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+
+          {/* ── Lead Sources tab ── */}
+          {activeTab === 'lead-sources' && <>
 
           {/* Left — Unmapped lead sources */}
           <div style={{ background: C.card, border: `1px solid ${bd}`, borderRadius: 14, overflow: 'hidden' }}>
@@ -369,22 +494,35 @@ const existingCategories = useMemo(() =>
                       }}>
                         {ls}
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <input
-                          list={`cats-${i}`}
+                      <div style={{ position: 'relative', flex: 1 }}>
+                        <select
                           value={drafts[ls] ?? ''}
                           onChange={e => setDrafts(prev => ({ ...prev, [ls]: e.target.value }))}
-                          onKeyDown={e => { if (e.key === 'Enter') handleSave(ls) }}
-                          placeholder="Category name, e.g. PPC"
                           style={{
-                            background: '#0D1C2A', border: `1px solid ${bd}`, borderRadius: 7,
-                            color: C.text, fontSize: 13, padding: '7px 10px',
-                            flex: 1, minWidth: 0, outline: 'none',
+                            appearance: 'none', WebkitAppearance: 'none',
+                            background: drafts[ls] ? 'rgba(48,125,192,0.08)' : '#0D1C2A',
+                            border: `1px solid ${drafts[ls] ? 'rgba(48,125,192,0.4)' : bd}`,
+                            borderRadius: 8, color: drafts[ls] ? C.text : C.dimText,
+                            fontSize: 13, fontWeight: drafts[ls] ? 600 : 400,
+                            padding: '8px 36px 8px 12px',
+                            width: '100%', outline: 'none', cursor: 'pointer',
+                            transition: 'border-color 0.15s, background 0.15s',
+                          }}
+                        >
+                          <option value="" style={{ background: '#0D1C2A', color: '#6b7a8d' }}>Select category...</option>
+                          {LEAD_SOURCE_CATEGORIES.map(cat => (
+                            <option key={cat} value={cat} style={{ background: '#0D1C2A', color: '#e2e8f0' }}>{cat}</option>
+                          ))}
+                        </select>
+                        <ChevronDown
+                          size={14}
+                          style={{
+                            position: 'absolute', right: 10, top: '50%',
+                            transform: 'translateY(-50%)',
+                            color: drafts[ls] ? C.blue : C.dimText,
+                            pointerEvents: 'none', transition: 'color 0.15s',
                           }}
                         />
-                        <datalist id={`cats-${i}`}>
-                          {existingCategories.map(c => <option key={c} value={c} />)}
-                        </datalist>
                       </div>
                     </div>
 
@@ -446,46 +584,16 @@ const existingCategories = useMemo(() =>
                   >
                     {/* Category label */}
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-                      {renamingCat === cat ? (
-                        <>
-                          <input
-                            autoFocus
-                            value={renameVal}
-                            onChange={e => setRenameVal(e.target.value)}
-                            onKeyDown={e => { if (e.key === 'Enter') handleRename(cat); if (e.key === 'Escape') setRenamingCat(null) }}
-                            style={{
-                              background: '#0D1C2A', border: `1px solid ${C.blue}`, borderRadius: 7,
-                              color: C.text, fontSize: 13, fontWeight: 700, padding: '4px 10px',
-                              outline: 'none', width: 180,
-                            }}
-                          />
-                          <button onClick={() => handleRename(cat)} disabled={isPending} title="Confirm" style={{ background: 'none', border: 'none', cursor: 'pointer', color: C.green, padding: 2, display: 'flex', alignItems: 'center' }}>
-                            <Check size={14} />
-                          </button>
-                          <button onClick={() => setRenamingCat(null)} title="Cancel" style={{ background: 'none', border: 'none', cursor: 'pointer', color: C.dimText, padding: 2, display: 'flex', alignItems: 'center' }}>
-                            <X size={14} />
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <span style={{
-                            fontSize: 13, fontWeight: 700, color: C.blue,
-                            background: 'rgba(48,125,192,0.12)', borderRadius: 7,
-                            padding: '3px 10px', border: `1px solid rgba(48,125,192,0.25)`,
-                          }}>
-                            {cat}
-                          </span>
-                          <button onClick={() => startRename(cat)} title="Rename category" style={{ background: 'none', border: 'none', cursor: 'pointer', color: C.dimText, padding: 2, display: 'flex', alignItems: 'center', opacity: 0.6 }}
-                            onMouseEnter={e => ((e.currentTarget as HTMLElement).style.opacity = '1')}
-                            onMouseLeave={e => ((e.currentTarget as HTMLElement).style.opacity = '0.6')}
-                          >
-                            <Pencil size={12} />
-                          </button>
-                          <span style={{ fontSize: 11, color: C.dimText }}>
-                            {items.length} source{items.length !== 1 ? 's' : ''}
-                          </span>
-                        </>
-                      )}
+                      <span style={{
+                        fontSize: 13, fontWeight: 700, color: C.blue,
+                        background: 'rgba(48,125,192,0.12)', borderRadius: 7,
+                        padding: '3px 10px', border: `1px solid rgba(48,125,192,0.25)`,
+                      }}>
+                        {cat}
+                      </span>
+                      <span style={{ fontSize: 11, color: C.dimText }}>
+                        {items.length} source{items.length !== 1 ? 's' : ''}
+                      </span>
                     </div>
 
                     {/* Lead source badges */}
@@ -523,7 +631,149 @@ const existingCategories = useMemo(() =>
             )}
           </div>
 
-          {/* ── Speed KPI Goals ── */}
+          </>}
+
+          {/* ── Speed Goals tab ── */}
+          {activeTab === 'speed-goals' && <>
+
+          {/* ── Activity Goals ── */}
+          <div style={{ background: C.card, border: `1px solid ${bd}`, borderRadius: 14, overflow: 'hidden' }}>
+            <div style={{ padding: '16px 24px', borderBottom: `1px solid ${bd}`, display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div style={{ width: 30, height: 30, borderRadius: 8, background: 'rgba(67,183,73,0.12)', border: '1px solid rgba(67,183,73,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Clock size={14} style={{ color: C.green }} />
+              </div>
+              <div>
+                <div style={{ fontSize: 14, fontWeight: 700, color: C.white }}>Activity Goals</div>
+                <div style={{ fontSize: 11, color: C.dimText, marginTop: 1 }}>Contact rate target and speed to first contact goal</div>
+              </div>
+            </div>
+
+            <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+
+              {/* Contact Rate goal */}
+              {(() => {
+                const key = 'contact_rate'
+                const isSaved  = actSavedKeys.has(key)
+                const isSaving = actSavingKeys.has(key)
+                const hasVal   = crDraft !== '' && Number(crDraft) > 0
+                return (
+                  <div style={{
+                    background: isSaved ? 'rgba(67,183,73,0.06)' : hasVal ? 'rgba(67,183,73,0.03)' : 'rgba(255,255,255,0.025)',
+                    border: `1px solid ${isSaved ? C.green : hasVal ? 'rgba(67,183,73,0.3)' : bd}`,
+                    borderRadius: 12, padding: '16px 18px', transition: 'all 0.2s',
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                      <div>
+                        <div style={{ fontSize: 13, fontWeight: 700, color: C.white }}>Contact Rate Goal</div>
+                        <div style={{ fontSize: 11, color: C.dimText, marginTop: 2 }}>Minimum % of leads that should be contacted</div>
+                      </div>
+                      {isSaved  && <span style={{ fontSize: 11, fontWeight: 700, color: C.green }}>✓ Saved</span>}
+                      {isSaving && <span style={{ fontSize: 11, color: C.dimText }}>Saving…</span>}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <input
+                        type="number" min="0" max="100" step="1"
+                        value={crDraft}
+                        onChange={e => setCrDraft(e.target.value)}
+                        onBlur={e => handleSaveActivity(key, e.target.value)}
+                        placeholder="e.g. 70"
+                        style={{
+                          background: 'rgba(13,28,42,0.8)', border: `1px solid ${isSaved ? C.green : hasVal ? 'rgba(67,183,73,0.4)' : bd}`,
+                          borderRadius: 7, color: C.text, fontSize: 14, padding: '8px 12px', width: 90, outline: 'none',
+                        }}
+                      />
+                      <span style={{ fontSize: 14, fontWeight: 700, color: C.dimText }}>%</span>
+                      {hasVal && <span style={{ fontSize: 12, color: C.green, fontWeight: 600, marginLeft: 4 }}>goal: {crDraft}%</span>}
+                    </div>
+                  </div>
+                )
+              })()}
+
+              {/* Speed to First Contact goal */}
+              {(() => {
+                const key = 'speed_to_first_contact'
+                const isSaved  = actSavedKeys.has(key)
+                const isSaving = actSavingKeys.has(key)
+                const hasVal   = sfcDraft !== '' && Number(sfcDraft) > 0
+                const unitOptions: { value: 'min' | 'hr' | 'day'; label: string }[] = [
+                  { value: 'min', label: 'Mins' },
+                  { value: 'hr',  label: 'Hrs'  },
+                  { value: 'day', label: 'Days' },
+                ]
+                const previewLabel = hasVal
+                  ? sfcUnit === 'min' ? `${sfcDraft} min`
+                  : sfcUnit === 'day' ? `${sfcDraft} day${Number(sfcDraft) !== 1 ? 's' : ''}`
+                  : `${sfcDraft} hr${Number(sfcDraft) !== 1 ? 's' : ''}`
+                  : null
+                return (
+                  <div style={{
+                    background: isSaved ? 'rgba(48,125,192,0.06)' : hasVal ? 'rgba(48,125,192,0.03)' : 'rgba(255,255,255,0.025)',
+                    border: `1px solid ${isSaved ? C.blue : hasVal ? 'rgba(48,125,192,0.3)' : bd}`,
+                    borderRadius: 12, padding: '16px 18px', transition: 'all 0.2s',
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                      <div>
+                        <div style={{ fontSize: 13, fontWeight: 700, color: C.white }}>Speed to First Contact Goal</div>
+                        <div style={{ fontSize: 11, color: C.dimText, marginTop: 2 }}>Max time allowed before first outbound touch on a new lead</div>
+                      </div>
+                      {isSaved  && <span style={{ fontSize: 11, fontWeight: 700, color: C.green }}>✓ Saved</span>}
+                      {isSaving && <span style={{ fontSize: 11, color: C.dimText }}>Saving…</span>}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <input
+                        type="number" min="0" step="1"
+                        value={sfcDraft}
+                        onChange={e => setSfcDraft(e.target.value)}
+                        onBlur={e => handleSaveActivity(key, e.target.value, sfcUnit)}
+                        placeholder="e.g. 5"
+                        style={{
+                          background: 'rgba(13,28,42,0.8)', border: `1px solid ${isSaved ? C.green : hasVal ? 'rgba(48,125,192,0.4)' : bd}`,
+                          borderRadius: 7, color: C.text, fontSize: 14, padding: '8px 12px', width: 90, outline: 'none',
+                        }}
+                      />
+                      <div style={{ display: 'flex', borderRadius: 8, border: `1px solid ${bd}`, overflow: 'hidden' }}>
+                        {unitOptions.map(opt => (
+                          <button
+                            key={opt.value}
+                            onClick={() => {
+                              if (sfcDraft !== '' && Number(sfcDraft) > 0) {
+                                const hours = displayToHours(sfcDraft, sfcUnit)
+                                setSfcDraft(toDisplayValue(hours, opt.value))
+                              }
+                              setSfcUnit(opt.value)
+                              if (sfcDraft !== '' && Number(sfcDraft) > 0) {
+                                const hours = displayToHours(sfcDraft, sfcUnit)
+                                const newDisplay = toDisplayValue(hours, opt.value)
+                                handleSaveActivity(key, newDisplay, opt.value)
+                              }
+                            }}
+                            style={{
+                              padding: '5px 10px', border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 700,
+                              background: sfcUnit === opt.value ? C.blue : 'rgba(255,255,255,0.03)',
+                              color: sfcUnit === opt.value ? '#fff' : C.dimText,
+                              borderRight: opt.value !== 'day' ? `1px solid ${bd}` : 'none',
+                              transition: 'all 0.15s',
+                            }}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                      {previewLabel && <span style={{ fontSize: 12, color: C.blue, fontWeight: 600, marginLeft: 4 }}>goal: {previewLabel}</span>}
+                    </div>
+                  </div>
+                )
+              })()}
+
+              {actError && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(237,31,36,0.1)', border: `1px solid ${C.red}`, borderRadius: 8, padding: '8px 12px', fontSize: 12, color: C.red }}>
+                  <AlertCircle size={12} /> {actError}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* ── Speed to KPI Goals ── */}
           <div style={{ background: C.card, border: `1px solid ${bd}`, borderRadius: 14, overflow: 'hidden' }}>
             <div style={{ padding: '16px 24px', borderBottom: `1px solid ${bd}`, display: 'flex', alignItems: 'center', gap: 10 }}>
               <div style={{ width: 30, height: 30, borderRadius: 8, background: 'rgba(48,125,192,0.12)', border: '1px solid rgba(48,125,192,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -645,143 +895,230 @@ const existingCategories = useMemo(() =>
             </div>
           </div>
 
-          {/* ── Activity Goals ── */}
+          {/* ── Default speed metrics picker ── */}
           <div style={{ background: C.card, border: `1px solid ${bd}`, borderRadius: 14, overflow: 'hidden' }}>
             <div style={{ padding: '16px 24px', borderBottom: `1px solid ${bd}`, display: 'flex', alignItems: 'center', gap: 10 }}>
-              <div style={{ width: 30, height: 30, borderRadius: 8, background: 'rgba(67,183,73,0.12)', border: '1px solid rgba(67,183,73,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Clock size={14} style={{ color: C.green }} />
+              <div style={{ width: 30, height: 30, borderRadius: 8, background: 'rgba(48,125,192,0.12)', border: '1px solid rgba(48,125,192,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <SlidersHorizontal size={14} style={{ color: C.blue }} />
               </div>
-              <div>
-                <div style={{ fontSize: 14, fontWeight: 700, color: C.white }}>Activity Goals</div>
-                <div style={{ fontSize: 11, color: C.dimText, marginTop: 1 }}>Contact rate target and speed to first contact goal</div>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: 14, fontWeight: 700, color: C.white }}>Default Speed Metrics</div>
+                <div style={{ fontSize: 11, color: C.dimText, marginTop: 1 }}>
+                  Choose up to {MAX_PINNED} speed paths shown by default on the ACQ page — others visible via "Show All"
+                </div>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ fontSize: 11, color: pinnedKeys.length >= MAX_PINNED ? C.yellow : C.dimText, fontWeight: 700 }}>
+                  {pinnedKeys.length}/{MAX_PINNED} selected
+                </span>
+                <button
+                  onClick={handleSavePinned}
+                  disabled={pinnedSaving}
+                  style={{
+                    background: pinnedSaved ? C.green : C.blue, color: C.white,
+                    border: 'none', borderRadius: 8, fontSize: 12, fontWeight: 700,
+                    padding: '7px 16px', cursor: 'pointer', opacity: pinnedSaving ? 0.6 : 1,
+                    transition: 'all 0.15s',
+                  }}
+                >
+                  {pinnedSaved ? '✓ Saved' : pinnedSaving ? 'Saving…' : 'Save'}
+                </button>
               </div>
             </div>
 
-            <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: 16 }}>
-
-              {/* Contact Rate goal */}
-              {(() => {
-                const key = 'contact_rate'
-                const isSaved  = actSavedKeys.has(key)
-                const isSaving = actSavingKeys.has(key)
-                const hasVal   = crDraft !== '' && Number(crDraft) > 0
+            <div style={{ padding: '20px 24px', display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {SPEED_STEPS.map(step => {
+                const isSelected = pinnedKeys.includes(step.key)
+                const isDisabled = !isSelected && pinnedKeys.length >= MAX_PINNED
                 return (
-                  <div style={{
-                    background: isSaved ? 'rgba(67,183,73,0.06)' : hasVal ? 'rgba(67,183,73,0.03)' : 'rgba(255,255,255,0.025)',
-                    border: `1px solid ${isSaved ? C.green : hasVal ? 'rgba(67,183,73,0.3)' : bd}`,
-                    borderRadius: 12, padding: '16px 18px', transition: 'all 0.2s',
-                  }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                      <div>
-                        <div style={{ fontSize: 13, fontWeight: 700, color: C.white }}>Contact Rate Goal</div>
-                        <div style={{ fontSize: 11, color: C.dimText, marginTop: 2 }}>Minimum % of leads that should be contacted</div>
-                      </div>
-                      {isSaved  && <span style={{ fontSize: 11, fontWeight: 700, color: C.green }}>✓ Saved</span>}
-                      {isSaving && <span style={{ fontSize: 11, color: C.dimText }}>Saving…</span>}
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <input
-                        type="number" min="0" max="100" step="1"
-                        value={crDraft}
-                        onChange={e => setCrDraft(e.target.value)}
-                        onBlur={e => handleSaveActivity(key, e.target.value)}
-                        placeholder="e.g. 70"
-                        style={{
-                          background: 'rgba(13,28,42,0.8)', border: `1px solid ${isSaved ? C.green : hasVal ? 'rgba(67,183,73,0.4)' : bd}`,
-                          borderRadius: 7, color: C.text, fontSize: 14, padding: '8px 12px', width: 90, outline: 'none',
-                        }}
-                      />
-                      <span style={{ fontSize: 14, fontWeight: 700, color: C.dimText }}>%</span>
-                      {hasVal && <span style={{ fontSize: 12, color: C.green, fontWeight: 600, marginLeft: 4 }}>goal: {crDraft}%</span>}
-                    </div>
-                  </div>
+                  <button
+                    key={step.key}
+                    onClick={() => togglePin(step.key)}
+                    disabled={isDisabled}
+                    style={{
+                      padding: '6px 12px', borderRadius: 20, fontSize: 11, fontWeight: 600,
+                      cursor: isDisabled ? 'not-allowed' : 'pointer',
+                      border: `1px solid ${isSelected ? 'rgba(48,125,192,0.5)' : bd}`,
+                      background: isSelected
+                        ? 'linear-gradient(135deg, rgba(48,125,192,0.25), rgba(48,125,192,0.1))'
+                        : 'rgba(255,255,255,0.03)',
+                      color: isSelected ? C.white : isDisabled ? C.dimText : C.mutedText,
+                      opacity: isDisabled ? 0.4 : 1,
+                      transition: 'all 0.15s',
+                      boxShadow: isSelected ? `0 0 0 1px rgba(48,125,192,0.3)` : 'none',
+                    }}
+                  >
+                    {isSelected && <span style={{ marginRight: 4, color: C.blue }}>✓</span>}
+                    {step.fromLabel} → {step.toLabel}
+                  </button>
                 )
-              })()}
+              })}
+            </div>
 
-              {/* Speed to First Contact goal */}
-              {(() => {
-                const key = 'speed_to_first_contact'
-                const isSaved  = actSavedKeys.has(key)
-                const isSaving = actSavingKeys.has(key)
-                const hasVal   = sfcDraft !== '' && Number(sfcDraft) > 0
-                const unitOptions: { value: 'min' | 'hr' | 'day'; label: string }[] = [
-                  { value: 'min', label: 'Mins' },
-                  { value: 'hr',  label: 'Hrs'  },
-                  { value: 'day', label: 'Days' },
-                ]
-                // human label for current value
-                const previewLabel = hasVal
-                  ? sfcUnit === 'min' ? `${sfcDraft} min`
-                  : sfcUnit === 'day' ? `${sfcDraft} day${Number(sfcDraft) !== 1 ? 's' : ''}`
-                  : `${sfcDraft} hr${Number(sfcDraft) !== 1 ? 's' : ''}`
-                  : null
-                return (
+            {pinnedError && (
+              <div style={{ margin: '0 24px 16px', display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(237,31,36,0.1)', border: `1px solid ${C.red}`, borderRadius: 8, padding: '8px 12px', fontSize: 12, color: C.red }}>
+                <AlertCircle size={12} /> {pinnedError}
+              </div>
+            )}
+          </div>
+
+          </>}
+
+          {/* ── ACQ Goals tab ── */}
+          {activeTab === 'acq-goals' && <>
+          <div style={{ background: C.card, border: `1px solid ${bd}`, borderRadius: 14, overflow: 'hidden' }}>
+            <div style={{ padding: '16px 24px', borderBottom: `1px solid ${bd}`, display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div style={{ width: 30, height: 30, borderRadius: 8, background: 'rgba(252,175,23,0.12)', border: '1px solid rgba(252,175,23,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Tag size={14} style={{ color: C.yellow }} />
+              </div>
+              <div>
+                <div style={{ fontSize: 14, fontWeight: 700, color: C.white }}>ACQ Monthly Goals</div>
+                <div style={{ fontSize: 11, color: C.dimText, marginTop: 1 }}>How many of each stage should an ACQ closer hit per month</div>
+              </div>
+            </div>
+
+            <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: 24 }}>
+              {([
+                { repType: 'acq' as const, label: 'ACQ (Closer)', color: C.yellow, stages: ACQ_STAGES },
+              ]).map(({ repType, label, color, stages }) => (
+                <div key={repType}>
+                  {/* Group header */}
                   <div style={{
-                    background: isSaved ? 'rgba(48,125,192,0.06)' : hasVal ? 'rgba(48,125,192,0.03)' : 'rgba(255,255,255,0.025)',
-                    border: `1px solid ${isSaved ? C.blue : hasVal ? 'rgba(48,125,192,0.3)' : bd}`,
-                    borderRadius: 12, padding: '16px 18px', transition: 'all 0.2s',
+                    display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14,
+                    padding: '10px 14px', background: `${color}0d`,
+                    border: `1px solid ${color}25`, borderRadius: 10,
                   }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                      <div>
-                        <div style={{ fontSize: 13, fontWeight: 700, color: C.white }}>Speed to First Contact Goal</div>
-                        <div style={{ fontSize: 11, color: C.dimText, marginTop: 2 }}>Max time allowed before first outbound touch on a new lead</div>
-                      </div>
-                      {isSaved  && <span style={{ fontSize: 11, fontWeight: 700, color: C.green }}>✓ Saved</span>}
-                      {isSaving && <span style={{ fontSize: 11, color: C.dimText }}>Saving…</span>}
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <input
-                        type="number" min="0" step="1"
-                        value={sfcDraft}
-                        onChange={e => setSfcDraft(e.target.value)}
-                        onBlur={e => handleSaveActivity(key, e.target.value, sfcUnit)}
-                        placeholder="e.g. 5"
-                        style={{
-                          background: 'rgba(13,28,42,0.8)', border: `1px solid ${isSaved ? C.green : hasVal ? 'rgba(48,125,192,0.4)' : bd}`,
-                          borderRadius: 7, color: C.text, fontSize: 14, padding: '8px 12px', width: 90, outline: 'none',
-                        }}
-                      />
-                      <div style={{ display: 'flex', borderRadius: 8, border: `1px solid ${bd}`, overflow: 'hidden' }}>
-                        {unitOptions.map(opt => (
-                          <button
-                            key={opt.value}
-                            onClick={() => {
-                              if (sfcDraft !== '' && Number(sfcDraft) > 0) {
-                                const hours = displayToHours(sfcDraft, sfcUnit)
-                                setSfcDraft(toDisplayValue(hours, opt.value))
-                              }
-                              setSfcUnit(opt.value)
-                              if (sfcDraft !== '' && Number(sfcDraft) > 0) {
-                                const hours = displayToHours(sfcDraft, sfcUnit)
-                                const newDisplay = toDisplayValue(hours, opt.value)
-                                handleSaveActivity(key, newDisplay, opt.value)
-                              }
-                            }}
-                            style={{
-                              padding: '5px 10px', border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 700,
-                              background: sfcUnit === opt.value ? C.blue : 'rgba(255,255,255,0.03)',
-                              color: sfcUnit === opt.value ? '#fff' : C.dimText,
-                              borderRight: opt.value !== 'day' ? `1px solid ${bd}` : 'none',
-                              transition: 'all 0.15s',
-                            }}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
-                      </div>
-                      {previewLabel && <span style={{ fontSize: 12, color: C.blue, fontWeight: 600, marginLeft: 4 }}>goal: {previewLabel}</span>}
-                    </div>
+                    <span style={{
+                      fontSize: 11, fontWeight: 800, color,
+                      background: `${color}20`, border: `1px solid ${color}40`,
+                      borderRadius: 6, padding: '2px 8px',
+                    }}>{repType.toUpperCase()}</span>
+                    <span style={{ fontSize: 13, fontWeight: 700, color: C.white }}>{label}</span>
+                    <span style={{ fontSize: 11, color: C.dimText }}>/ month</span>
                   </div>
-                )
-              })()}
 
-              {actError && (
+                  {/* Stage inputs */}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 10 }}>
+                    {stages.map(stage => {
+                      const key      = `${repType}:${stage.key}`
+                      const val      = repDrafts[key] ?? ''
+                      const hasVal   = val !== '' && Number(val) > 0
+                      const isSaved  = repSavedKeys.has(key)
+                      const isSaving = repSavingKeys.has(key)
+                      return (
+                        <div key={key} style={{
+                          background: isSaved ? 'rgba(67,183,73,0.06)' : hasVal ? `${color}08` : 'rgba(255,255,255,0.025)',
+                          border: `1px solid ${isSaved ? C.green : hasVal ? `${color}35` : 'rgba(255,255,255,0.07)'}`,
+                          borderRadius: 10, padding: '12px 14px', transition: 'all 0.2s',
+                        }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                            <div style={{ fontSize: 11, fontWeight: 600, color: isSaved ? C.green : hasVal ? color : C.mutedText }}>
+                              {stage.label}
+                            </div>
+                            {isSaved  && <span style={{ fontSize: 9, fontWeight: 700, color: C.green }}>✓ Saved</span>}
+                            {isSaving && <span style={{ fontSize: 9, color: C.dimText }}>Saving…</span>}
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <input
+                              type="number" min="0" step="1"
+                              value={val}
+                              onChange={e => setRepDrafts(prev => ({ ...prev, [key]: e.target.value }))}
+                              onBlur={e => handleSaveRepTarget(repType, stage.key, e.target.value)}
+                              placeholder="—"
+                              style={{
+                                background: 'rgba(13,28,42,0.8)',
+                                border: `1px solid ${isSaved ? C.green : hasVal ? `${color}40` : bd}`,
+                                borderRadius: 7, color: C.text, fontSize: 14,
+                                padding: '5px 8px', width: 70, outline: 'none',
+                                transition: 'border-color 0.2s',
+                              }}
+                            />
+                            <span style={{ fontSize: 12, color: C.dimText, fontWeight: 600 }}>/mo</span>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              ))}
+
+              {repError && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(237,31,36,0.1)', border: `1px solid ${C.red}`, borderRadius: 8, padding: '8px 12px', fontSize: 12, color: C.red }}>
-                  <AlertCircle size={12} /> {actError}
+                  <AlertCircle size={12} /> {repError}
                 </div>
               )}
             </div>
           </div>
+
+          </>}
+
+          {/* ── FUS Goals tab ── */}
+          {activeTab === 'fus-goals' && <>
+          <div style={{ background: C.card, border: `1px solid ${bd}`, borderRadius: 14, overflow: 'hidden' }}>
+            <div style={{ padding: '16px 24px', borderBottom: `1px solid ${bd}`, display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div style={{ width: 30, height: 30, borderRadius: 8, background: 'rgba(48,125,192,0.12)', border: '1px solid rgba(48,125,192,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Tag size={14} style={{ color: C.blue }} />
+              </div>
+              <div>
+                <div style={{ fontSize: 14, fontWeight: 700, color: C.white }}>FUS Monthly Goals</div>
+                <div style={{ fontSize: 11, color: C.dimText, marginTop: 1 }}>How many of each stage should a FUS setter hit per month</div>
+              </div>
+            </div>
+            <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: 24 }}>
+              {([
+                { repType: 'fus' as const, label: 'FUS (Setter)', color: C.blue, stages: FUS_STAGES },
+              ]).map(({ repType, label, color, stages }) => (
+                <div key={repType}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 10 }}>
+                    {stages.map(stage => {
+                      const key      = `${repType}:${stage.key}`
+                      const val      = repDrafts[key] ?? ''
+                      const hasVal   = val !== '' && Number(val) > 0
+                      const isSaved  = repSavedKeys.has(key)
+                      const isSaving = repSavingKeys.has(key)
+                      return (
+                        <div key={key} style={{
+                          background: isSaved ? 'rgba(67,183,73,0.06)' : hasVal ? `${color}08` : 'rgba(255,255,255,0.025)',
+                          border: `1px solid ${isSaved ? C.green : hasVal ? `${color}35` : 'rgba(255,255,255,0.07)'}`,
+                          borderRadius: 10, padding: '12px 14px', transition: 'all 0.2s',
+                        }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                            <div style={{ fontSize: 11, fontWeight: 600, color: isSaved ? C.green : hasVal ? color : C.mutedText }}>
+                              {stage.label}
+                            </div>
+                            {isSaved  && <span style={{ fontSize: 9, fontWeight: 700, color: C.green }}>✓ Saved</span>}
+                            {isSaving && <span style={{ fontSize: 9, color: C.dimText }}>Saving…</span>}
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <input
+                              type="number" min="0" step="1"
+                              value={val}
+                              onChange={e => setRepDrafts(prev => ({ ...prev, [key]: e.target.value }))}
+                              onBlur={e => handleSaveRepTarget(repType, stage.key, e.target.value)}
+                              placeholder="—"
+                              style={{
+                                background: 'rgba(13,28,42,0.8)',
+                                border: `1px solid ${isSaved ? C.green : hasVal ? `${color}40` : bd}`,
+                                borderRadius: 7, color: C.text, fontSize: 14,
+                                padding: '5px 8px', width: 70, outline: 'none',
+                              }}
+                            />
+                            <span style={{ fontSize: 12, color: C.dimText, fontWeight: 600 }}>/mo</span>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              ))}
+              {repError && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(237,31,36,0.1)', border: `1px solid ${C.red}`, borderRadius: 8, padding: '8px 12px', fontSize: 12, color: C.red }}>
+                  <AlertCircle size={12} /> {repError}
+                </div>
+              )}
+            </div>
+          </div>
+          </>}
 
         </div>
       )}

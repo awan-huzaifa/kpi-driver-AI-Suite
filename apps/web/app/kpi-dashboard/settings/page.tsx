@@ -2,6 +2,8 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { getMappings, getUnmappedLeadSources, getAllCompanies } from '@/app/actions/kpi/lead-source-categories'
 import { getSpeedGoals } from '@/app/actions/kpi/speed-goals'
+import { getRepTargets } from '@/app/actions/kpi/rep-targets'
+import { getPinnedMetrics } from '@/app/actions/kpi/pinned-metrics'
 import SettingsClient from './settings-client'
 
 interface Props {
@@ -29,11 +31,13 @@ export default async function KpiSettingsPage({ searchParams }: Props) {
     ? (params.company ?? null)
     : profile.company_id
 
-  const [companies, mappings, unmapped, speedGoals] = await Promise.all([
+  const [companies, mappings, unmapped, speedGoals, repTargets, pinnedMetrics] = await Promise.all([
     isSuperAdmin ? getAllCompanies() : Promise.resolve([]),
     companyId ? getMappings(companyId) : Promise.resolve([]),
     companyId ? getUnmappedLeadSources(companyId) : Promise.resolve([]),
     companyId ? getSpeedGoals(companyId) : Promise.resolve({}),
+    companyId ? getRepTargets(companyId) : Promise.resolve({}),
+    companyId ? getPinnedMetrics(companyId) : Promise.resolve([]),
   ])
 
   return (
@@ -44,6 +48,8 @@ export default async function KpiSettingsPage({ searchParams }: Props) {
       mappings={mappings}
       unmapped={unmapped}
       speedGoals={speedGoals}
+      repTargets={repTargets}
+      pinnedMetrics={pinnedMetrics}
     />
   )
 }

@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KPI Daily Report — Dec 26, 2026</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #EEF2F7; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #1A2332; -webkit-font-smoothing: antialiased; }
+    .wrapper { max-width: 640px; margin: 32px auto; border-radius: 14px; overflow: hidden; box-shadow: 0 4px 32px rgba(0,0,0,0.12); }
+
+    /* ── Header ─────────────────────────────────────── */
+    .header { background: #0D1C2A; padding: 26px 32px 24px; position: relative; overflow: hidden; }
+    .header::after { content: ''; position: absolute; top: -40px; right: -40px; width: 180px; height: 180px; border-radius: 50%; background: radial-gradient(circle, rgba(48,125,192,0.18) 0%, transparent 70%); pointer-events: none; }
+    .header-top { display: flex; justify-content: space-between; align-items: flex-start; }
+    .logo { font-size: 17px; font-weight: 800; color: #fff; letter-spacing: -0.02em; }
+    .logo span { color: #307DC0; }
+    .logo-sub { font-size: 10px; color: #4B6180; font-weight: 600; text-transform: uppercase; letter-spacing: 0.09em; margin-top: 3px; }
+    .report-badge { background: rgba(48,125,192,0.18); border: 1px solid rgba(48,125,192,0.35); border-radius: 6px; padding: 5px 10px; }
+    .report-badge-label { font-size: 9px; font-weight: 700; color: #307DC0; text-transform: uppercase; letter-spacing: 0.1em; }
+    .report-badge-date { font-size: 12px; font-weight: 700; color: #fff; margin-top: 1px; }
+    .header-title { margin-top: 20px; }
+    .header-title h1 { font-size: 26px; font-weight: 800; color: #fff; letter-spacing: -0.03em; line-height: 1.1; }
+    .header-title h1 span { color: #307DC0; }
+    .header-title p { font-size: 12px; color: #64748B; margin-top: 5px; }
+
+    /* ── Body ───────────────────────────────────────── */
+    .body { background: #fff; padding: 0 32px 36px; }
+
+    /* ── Divider ────────────────────────────────────── */
+    .divider { height: 1px; background: #E8EDF3; margin: 0 -32px; }
+
+    /* ── Section ────────────────────────────────────── */
+    .section { padding-top: 26px; }
+    .section-label { font-size: 10px; font-weight: 800; color: #307DC0; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 16px; display: flex; align-items: center; gap: 7px; }
+    .section-label::before { content: ''; display: inline-block; width: 3px; height: 12px; background: #307DC0; border-radius: 2px; }
+
+    /* ── Hero metrics ───────────────────────────────── */
+    .hero-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 20px; }
+    .hero-card { background: #F7F9FC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 14px 12px; text-align: center; }
+    .hero-card.accent-blue  { border-top: 3px solid #307DC0; }
+    .hero-card.accent-green { border-top: 3px solid #43B749; }
+    .hero-card.accent-yellow{ border-top: 3px solid #FCAF17; }
+    .hero-card.accent-red   { border-top: 3px solid #ED1F24; }
+    .hero-num { font-size: 30px; font-weight: 800; color: #0D1C2A; line-height: 1; letter-spacing: -0.03em; }
+    .hero-label { font-size: 10px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.07em; margin-top: 5px; }
+    .hero-pct { font-size: 11px; font-weight: 600; color: #9AA5B4; margin-top: 3px; }
+
+    /* ── Funnel bars ────────────────────────────────── */
+    .funnel-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .funnel-name { font-size: 12px; color: #374151; width: 128px; flex-shrink: 0; font-weight: 500; }
+    .funnel-bar-wrap { flex: 1; height: 10px; background: #F0F4F8; border-radius: 5px; overflow: hidden; }
+    .funnel-bar { height: 100%; border-radius: 5px; }
+    .funnel-val { font-size: 12px; font-weight: 700; color: #0D1C2A; width: 30px; text-align: right; flex-shrink: 0; }
+    .funnel-pct { font-size: 11px; color: #9AA5B4; width: 36px; text-align: right; flex-shrink: 0; }
+
+    /* ── Two-col layout ─────────────────────────────── */
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .col-card { background: #F7F9FC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 16px; }
+    .col-card-title { font-size: 10px; font-weight: 800; color: #64748B; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 12px; }
+
+    /* ── Dispo funnel ───────────────────────────────── */
+    .dispo-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 1px solid #EEF2F7; }
+    .dispo-row:last-child { border-bottom: none; }
+    .dispo-name { font-size: 12px; color: #374151; font-weight: 500; }
+    .dispo-right { display: flex; gap: 10px; align-items: center; }
+    .dispo-num { font-size: 13px; font-weight: 700; color: #0D1C2A; }
+    .dispo-pct { font-size: 11px; color: #9AA5B4; }
+
+    /* ── Rep spotlight ──────────────────────────────── */
+    .rep-spotlight { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+    .rep-avatar { width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(135deg, #307DC0, #1a4f7a); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; color: #fff; flex-shrink: 0; }
+    .rep-info-name { font-size: 13px; font-weight: 700; color: #0D1C2A; }
+    .rep-info-sub { font-size: 11px; color: #64748B; margin-top: 1px; }
+    .rep-stat { margin-left: auto; text-align: right; }
+    .rep-stat-num { font-size: 20px; font-weight: 800; color: #307DC0; line-height: 1; }
+    .rep-stat-label { font-size: 10px; color: #9AA5B4; text-transform: uppercase; letter-spacing: 0.06em; }
+
+    /* ── Source list ────────────────────────────────── */
+    .source-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 1px solid #EEF2F7; }
+    .source-row:last-child { border-bottom: none; }
+    .src-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+    .src-name { font-size: 12px; color: #374151; font-weight: 500; display: flex; align-items: center; gap: 7px; }
+    .src-num { font-size: 13px; font-weight: 700; color: #0D1C2A; }
+    .src-pct { font-size: 11px; color: #9AA5B4; }
+
+    /* ── CTA ────────────────────────────────────────── */
+    .cta-wrap { margin-top: 28px; text-align: center; }
+    .cta-btn { display: inline-block; background: #307DC0; color: #fff; text-decoration: none; font-size: 13px; font-weight: 700; padding: 13px 32px; border-radius: 8px; letter-spacing: 0.01em; }
+    .cta-sub { font-size: 11px; color: #9AA5B4; margin-top: 10px; }
+
+    /* ── Footer ─────────────────────────────────────── */
+    .footer { background: #0D1C2A; padding: 18px 32px; display: flex; justify-content: space-between; align-items: center; }
+    .footer-brand { font-size: 12px; font-weight: 700; color: #4B6180; }
+    .footer-brand span { color: #307DC0; }
+    .footer-links { font-size: 11px; color: #4B6180; }
+    .footer-links a { color: #4B6180; text-decoration: none; margin-left: 14px; }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+
+    <!-- ── Header ── -->
+    <div class="header">
+      <div class="header-top">
+        <div>
+          <div class="logo">KPI<span>Driver</span></div>
+          <div class="logo-sub">Built By RE Investors, For RE Investors</div>
+        </div>
+        <div class="report-badge">
+          <div class="report-badge-label">Daily Report</div>
+          <div class="report-badge-date">Dec 26, 2026</div>
+        </div>
+      </div>
+      <div class="header-title">
+        <h1>Yesterday's <span>KPI Snapshot</span></h1>
+        <p>TCHB &nbsp;·&nbsp; Friday, December 26, 2026 &nbsp;·&nbsp; All Channels</p>
+      </div>
+    </div>
+
+    <!-- ── Body ── -->
+    <div class="body">
+
+      <!-- Hero metrics -->
+      <div class="section">
+        <div class="section-label">Key Numbers — Yesterday</div>
+        <div class="hero-grid">
+          <div class="hero-card accent-blue">
+            <div class="hero-num">18</div>
+            <div class="hero-label">Leads In</div>
+            <div class="hero-pct">all channels</div>
+          </div>
+          <div class="hero-card accent-yellow">
+            <div class="hero-num">4</div>
+            <div class="hero-label">Appts Set</div>
+            <div class="hero-pct">22% of leads</div>
+          </div>
+          <div class="hero-card accent-green">
+            <div class="hero-num">1</div>
+            <div class="hero-label">Contract</div>
+            <div class="hero-pct">6% of leads</div>
+          </div>
+          <div class="hero-card accent-red">
+            <div class="hero-num">1</div>
+            <div class="hero-label">Closed</div>
+            <div class="hero-pct">DISPO</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="divider" style="margin-top: 26px;"></div>
+
+      <!-- ACQ Funnel -->
+      <div class="section">
+        <div class="section-label">ACQ Funnel</div>
+
+        <div class="funnel-row">
+          <span class="funnel-name">Leads</span>
+          <div class="funnel-bar-wrap"><div class="funnel-bar" style="width:100%; background:#307DC0;"></div></div>
+          <span class="funnel-val">18</span>
+          <span class="funnel-pct"></span>
+        </div>
+        <div class="funnel-row">
+          <span class="funnel-name">Assigned</span>
+          <div class="funnel-bar-wrap"><div class="funnel-bar" style="width:61%; background:#2A6DAA;"></div></div>
+          <span class="funnel-val">11</span>
+          <span class="funnel-pct" style="color:#307DC0;">61%</span>
+        </div>
+        <div class="funnel-row">
+          <span class="funnel-name">Contacted</span>
+          <div class="funnel-bar-wrap"><div class="funnel-bar" style="width:50%; background:#245D94;"></div></div>
+          <span class="funnel-val">9</span>
+          <span class="funnel-pct">50%</span>
+        </div>
+        <div class="funnel-row">
+          <span class="funnel-name">Qualified</span>
+          <div class="funnel-bar-wrap"><div class="funnel-bar" style="width:33%; background:#1E4E7E;"></div></div>
+          <span class="funnel-val">6</span>
+          <span class="funnel-pct">33%</span>
+        </div>
+        <div class="funnel-row">
+          <span class="funnel-name">Appt Set</span>
+          <div class="funnel-bar-wrap"><div class="funnel-bar" style="width:22%; background:#FCAF17;"></div></div>
+          <span class="funnel-val">4</span>
+          <span class="funnel-pct" style="color:#FCAF17;">22%</span>
+        </div>
+        <div class="funnel-row">
+          <span class="funnel-name">Appt Held</span>
+          <div class="funnel-bar-wrap"><div class="funnel-bar" style="width:17%; background:#D99410;"></div></div>
+          <span class="funnel-val">3</span>
+          <span class="funnel-pct">17%</span>
+        </div>
+        <div class="funnel-row">
+          <span class="funnel-name">Offer Made</span>
+          <div class="funnel-bar-wrap"><div class="funnel-bar" style="width:11%; background:#43B749;"></div></div>
+          <span class="funnel-val">2</span>
+          <span class="funnel-pct">11%</span>
+        </div>
+        <div class="funnel-row">
+          <span class="funnel-name">Contract Signed</span>
+          <div class="funnel-bar-wrap"><div class="funnel-bar" style="width:6%; background:#2E8A33;"></div></div>
+          <span class="funnel-val">1</span>
+          <span class="funnel-pct" style="color:#43B749;">6%</span>
+        </div>
+      </div>
+
+      <div class="divider" style="margin-top: 26px;"></div>
+
+      <!-- DISPO + Rep spotlight -->
+      <div class="section">
+        <div class="section-label">DISPO + Top Rep</div>
+        <div class="two-col">
+
+          <!-- DISPO -->
+          <div class="col-card">
+            <div class="col-card-title">DISPO Funnel</div>
+            <div class="dispo-row">
+              <span class="dispo-name">Showing Set</span>
+              <div class="dispo-right"><span class="dispo-num">5</span><span class="dispo-pct">—</span></div>
+            </div>
+            <div class="dispo-row">
+              <span class="dispo-name">Showing Held</span>
+              <div class="dispo-right"><span class="dispo-num">3</span><span class="dispo-pct">60%</span></div>
+            </div>
+            <div class="dispo-row">
+              <span class="dispo-name">Offer Received</span>
+              <div class="dispo-right"><span class="dispo-num">2</span><span class="dispo-pct">40%</span></div>
+            </div>
+            <div class="dispo-row">
+              <span class="dispo-name">Contract Signed</span>
+              <div class="dispo-right"><span class="dispo-num">1</span><span class="dispo-pct">20%</span></div>
+            </div>
+            <div class="dispo-row">
+              <span class="dispo-name" style="font-weight:700; color:#43B749;">Closed</span>
+              <div class="dispo-right"><span class="dispo-num" style="color:#43B749;">1</span><span class="dispo-pct">20%</span></div>
+            </div>
+          </div>
+
+          <!-- Top rep -->
+          <div class="col-card">
+            <div class="col-card-title">Top Rep Today</div>
+            <div class="rep-spotlight">
+              <div class="rep-avatar">MT</div>
+              <div>
+                <div class="rep-info-name">Marcus Thompson</div>
+                <div class="rep-info-sub">ACQ · 6 leads worked</div>
+              </div>
+              <div class="rep-stat">
+                <div class="rep-stat-num">3</div>
+                <div class="rep-stat-label">Appts Set</div>
+              </div>
+            </div>
+            <div style="margin-top:12px; padding-top:12px; border-top:1px solid #E8EDF3;">
+              <div style="font-size:10px; font-weight:700; color:#9AA5B4; text-transform:uppercase; letter-spacing:0.07em; margin-bottom:8px;">Also active today</div>
+              <div style="display:flex; justify-content:space-between; font-size:12px; padding: 4px 0;">
+                <span style="color:#374151;">Sarah Johnson</span><span style="font-weight:700; color:#0D1C2A;">1 appt</span>
+              </div>
+              <div style="display:flex; justify-content:space-between; font-size:12px; padding: 4px 0;">
+                <span style="color:#374151;">David Kim</span><span style="font-weight:700; color:#0D1C2A;">0 appts</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="divider" style="margin-top: 26px;"></div>
+
+      <!-- Lead sources -->
+      <div class="section">
+        <div class="section-label">Lead Sources — Yesterday</div>
+        <div class="source-row">
+          <span class="src-name"><span class="src-dot" style="background:#307DC0;"></span> Facebook Ads</span>
+          <div style="display:flex;gap:12px;align-items:center;"><span class="src-num">8</span><span class="src-pct">44%</span></div>
+        </div>
+        <div class="source-row">
+          <span class="src-name"><span class="src-dot" style="background:#43B749;"></span> Cold Outreach</span>
+          <div style="display:flex;gap:12px;align-items:center;"><span class="src-num">5</span><span class="src-pct">28%</span></div>
+        </div>
+        <div class="source-row">
+          <span class="src-name"><span class="src-dot" style="background:#FCAF17;"></span> Direct Mail</span>
+          <div style="display:flex;gap:12px;align-items:center;"><span class="src-num">3</span><span class="src-pct">17%</span></div>
+        </div>
+        <div class="source-row">
+          <span class="src-name"><span class="src-dot" style="background:#9AA5B4;"></span> Google PPC</span>
+          <div style="display:flex;gap:12px;align-items:center;"><span class="src-num">2</span><span class="src-pct">11%</span></div>
+        </div>
+      </div>
+
+      <!-- CTA -->
+      <div class="cta-wrap">
+        <a href="#" class="cta-btn">View Full Dashboard →</a>
+        <div class="cta-sub">Updated in real-time &nbsp;·&nbsp; kpidriver.com/kpi-dashboard</div>
+      </div>
+
+    </div><!-- /body -->
+
+    <!-- ── Footer ── -->
+    <div class="footer">
+      <div class="footer-brand">KPI<span>Driver</span> &nbsp;·&nbsp; TCHB</div>
+      <div class="footer-links">
+        <a href="#">Unsubscribe</a>
+        <a href="#">Settings</a>
+      </div>
+    </div>
+
+  </div>
+</body>
+</html>

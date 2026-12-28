@@ -44,6 +44,69 @@
   --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
 }
 
+/* ── Theme variables ─────────────────────────────────── */
+:root,
+[data-theme="dark"] {
+  --th-bg:          #070b11;
+  --th-bg-2:        #0D1C2A;
+  --th-card:        #0d1f30;
+  --th-card-2:      #0f2438;
+  --th-border:      rgba(255,255,255,0.07);
+  --th-border-2:    rgba(255,255,255,0.12);
+  --th-header-bg:   rgba(7,11,17,0.95);
+  --th-text:        #e2e8f0;
+  --th-text-dim:    #94a3b8;
+  --th-text-muted:  #475569;
+  --th-input-bg:    #0b1929;
+  --th-gradient:    radial-gradient(ellipse 80% 40% at 50% 0%, rgba(48,125,192,0.08) 0%, transparent 60%);
+  --th-subtle:        rgba(255,255,255,0.05);
+  --th-label:         #ffffff;
+  --th-on-dark:       rgba(255,255,255,0.18);
+  --th-blue-text:     #4a9be6;
+  --th-green-text:    #43B749;
+  --th-yellow-text:   #FCAF17;
+  --th-header-shadow: 0 4px 24px rgba(0,0,0,0.5);
+  --th-blue:          rgba(74,155,230,0.75);
+  --th-yellow:        rgba(252,175,23,0.85);
+  --th-green:         rgba(67,183,73,0.80);
+  --th-hover:         rgba(255,255,255,0.045);
+  --th-bar-track:     rgba(255,255,255,0.07);
+  --th-bar-blue:      #4A9BE6;
+  --th-bar-yellow:    #FCAF17;
+  --th-bar-green:     #43B749;
+}
+
+[data-theme="light"] {
+  --th-bg:            #F2F2F2;
+  --th-bg-2:          #e8eef5;
+  --th-card:          #ffffff;
+  --th-card-2:        #f8fafc;
+  --th-border:        rgba(0,0,0,0.09);
+  --th-border-2:      rgba(0,0,0,0.14);
+  --th-header-bg:     rgba(242,242,242,0.96);
+  --th-text:          #0D1C2A;
+  --th-text-dim:      #4B5B70;
+  --th-text-muted:    #5B6E82;
+  --th-input-bg:      #ffffff;
+  --th-gradient:      #F2F2F2;
+  --th-subtle:        rgba(0,0,0,0.04);
+  --th-label:         #0D1C2A;
+  --th-on-dark:       rgba(31,101,168,0.18);
+  --th-blue-text:     #1F65A8;
+  --th-green-text:    #226F26;
+  --th-yellow-text:   #855000;
+  --th-red-text:      #B01217;
+  --th-header-shadow: none;
+  --th-blue:          rgba(31,101,168,0.55);
+  --th-yellow:        rgba(132,80,0,0.55);
+  --th-green:         rgba(34,111,38,0.55);
+  --th-hover:         rgba(0,0,0,0.04);
+  --th-bar-track:     rgba(0,0,0,0.07);
+  --th-bar-blue:      #4A9BE6;
+  --th-bar-yellow:    #FCAF17;
+  --th-bar-green:     #43B749;
+}
+
 *, *::before, *::after {
   box-sizing: border-box;
 }
@@ -52,7 +115,7 @@ html, body {
   height: 100%;
   margin: 0;
   padding: 0;
-  background: #0D1C2A;
+  background: var(--th-bg);
 }
 
 body {
@@ -149,11 +212,41 @@ button, [role="button"] {
 /* Hide print-only elements on screen */
 [data-print-only] { display: none; }
 
+/* ── KPI Dashboard cards + table rows ───────────────── */
+@keyframes no-pulse { 0%, 100% {} }
+
+.stat-card {
+  transition: transform 0.25s cubic-bezier(0.4,0,0.2,1), box-shadow 0.25s ease;
+}
+.stat-card:hover { transform: translateY(-2px); }
+html[data-theme="dark"]  .stat-card:hover { box-shadow: 0 8px 32px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.08) !important; }
+/* Light mode — flat cards, no glow */
+html[data-theme="light"] .stat-card {
+  box-shadow: 0 4px 16px rgba(13,28,42,0.08) !important;
+  animation-name: fade-in-up, no-pulse !important;
+}
+html[data-theme="light"] .stat-card:hover {
+  box-shadow: 0 6px 20px rgba(13,28,42,0.12) !important;
+  transform: translateY(-3px) !important;
+}
+/* Suppress text glows in light mode */
+html[data-theme="light"] .kpi-page * { text-shadow: none !important; }
+/* Border beam: hover-only in light mode */
+html[data-theme="light"] .kpi-page .border-beam { opacity: 0 !important; transition: opacity 0.3s; }
+html[data-theme="light"] .kpi-page .stat-card:hover .border-beam { opacity: 0.4 !important; }
+/* Card shimmer: reduce in light mode */
+html[data-theme="light"] .kpi-page .kpi-shimmer { opacity: 0.25 !important; }
+/* Table row hover */
+.kpi-table-row { transition: background 0.15s; }
+.kpi-table-row:hover { background: var(--th-subtle) !important; }
+
 /* ── Scrollbar ──────────────────────────────────────── */
 ::-webkit-scrollbar            { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track      { background: transparent; }
-::-webkit-scrollbar-thumb      { background: rgba(255,255,255,0.1); border-radius: 99px; }
-::-webkit-scrollbar-thumb:hover{ background: rgba(255,255,255,0.18); }
+::-webkit-scrollbar-thumb      { background: rgba(128,128,128,0.2); border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover{ background: rgba(128,128,128,0.35); }
+[data-theme="dark"] ::-webkit-scrollbar-thumb      { background: rgba(255,255,255,0.1); }
+[data-theme="dark"] ::-webkit-scrollbar-thumb:hover{ background: rgba(255,255,255,0.18); }
 
 /* ── Sidebar offset — desktop full, mobile zero ─────── */
 .main-content {
