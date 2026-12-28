@@ -118,7 +118,7 @@ export const APP_REGISTRY: AppEntry[] = [
     tagline: 'Every KPI, One Place',
     desc: 'Track ACQ & DISPO Performance In Real Time. Funnels, Conversion Rates, And Rep Leaderboards — Straight From GHL.',
     features: ['ACQ & DISPO Funnel Tracking', 'Live Conversion Ratios', 'Per-Rep Leaderboard'],
-    href: '/kpi-dashboard', icon: TrendingUp, accessKey: 'kpiDashboard', accentRgb: '252,175,23',
+    href: '/kpi-dashboard/acq', icon: TrendingUp, accessKey: 'kpiDashboard', accentRgb: '252,175,23',
     subNav: [
       { href: '/kpi-dashboard/acq',         label: 'ACQ Funnel',   icon: BarChart3                             },
       { href: '/kpi-dashboard/dispo',       label: 'DISPO Funnel', icon: BarChart2                             },

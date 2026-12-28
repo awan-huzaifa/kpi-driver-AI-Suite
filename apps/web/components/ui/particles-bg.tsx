@@ -12,6 +12,16 @@ export default function ParticlesBg({ className, ...props }: Props) {
   useEffect(() => {
     if (!containerRef.current) return
 
+    // Guard: if WebGL is unavailable (disabled GPU, privacy browser) skip silently.
+    // The navy background from the parent DOM still shows — no visible regression.
+    try {
+      const testCanvas = document.createElement('canvas')
+      const ctx = testCanvas.getContext('webgl2') ?? testCanvas.getContext('webgl')
+      if (!ctx) return
+    } catch {
+      return
+    }
+
     const SEPARATION = 150
     const AMOUNTX    = 40
     const AMOUNTY    = 60
@@ -24,7 +34,12 @@ export default function ParticlesBg({ className, ...props }: Props) {
     const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 1, 10000)
     camera.position.set(0, 355, 1220)
 
-    const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true })
+    let renderer: THREE.WebGLRenderer
+    try {
+      renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true })
+    } catch {
+      return
+    }
     renderer.setPixelRatio(window.devicePixelRatio)
     renderer.setSize(window.innerWidth, window.innerHeight)
     renderer.setClearColor(0x0d1b2e, 0) // transparent clear — navy bg comes from DOM

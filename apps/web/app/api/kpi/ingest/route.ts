@@ -25,6 +25,14 @@ interface StandardFields {
   tags:         string[] | null;
 }
 
+// -- Location ID aliases --------------------------------------------------------
+// Exceptional cases where one company has multiple GHL sub-account IDs.
+// Map alias → canonical (the one stored in companies.ghl_sub_account_id).
+
+const LOCATION_ALIASES: Record<string, string> = {
+  'gTBDx1hEpgCEloLJqn7M': 'eMWCCUy0PwV2TR0rzxiH',
+}
+
 // -- Handler --------------------------------------------------------------------
 
 export async function POST(req: NextRequest) {
@@ -47,7 +55,8 @@ export async function POST(req: NextRequest) {
 
   // Standard webhook: location and contact come from top-level body fields
   const location   = body.location as Record<string, unknown> | undefined;
-  const location_id = location?.id as string | undefined;
+  const raw_location_id = location?.id as string | undefined;
+  const location_id = raw_location_id ? (LOCATION_ALIASES[raw_location_id] ?? raw_location_id) : undefined;
   const contact_id  = body.contact_id as string | undefined;
 
   // All custom fields (including the type discriminator) live in customData
