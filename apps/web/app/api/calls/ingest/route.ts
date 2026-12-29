@@ -294,6 +294,8 @@ export async function POST(req: NextRequest) {
         criteria:         result.criteria,
         metrics:          result.metrics,
         coaching:         result.coaching,
+        coaching_actions: result.coaching_actions,
+        call_summary:     result.call_summary,
         meta: {
           call_id:      call_id       ?? null,
           lead_id:      lead_id       ?? null,

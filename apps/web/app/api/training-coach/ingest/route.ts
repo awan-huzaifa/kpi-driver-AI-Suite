@@ -251,6 +251,8 @@ export async function POST(req: NextRequest) {
         criteria:          result.criteria,
         metrics:           result.metrics,
         coaching:          result.coaching,
+        coaching_actions:  result.coaching_actions,
+        call_summary:      result.call_summary,
       },
     })
     .select("id")

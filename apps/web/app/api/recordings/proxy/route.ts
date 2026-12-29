@@ -5,10 +5,11 @@ export async function GET(req: NextRequest) {
 
   if (!url) return NextResponse.json({ error: "Missing url param" }, { status: 400 });
 
-  const isTwilio = url.startsWith("https://api.twilio.com/");
-  const isR2     = url.includes(".r2.dev/");
+  const isTwilio   = url.startsWith("https://api.twilio.com/");
+  const isR2       = url.includes(".r2.dev/");
+  const isSupabase = url.includes(".supabase.co/storage/");
 
-  if (!isTwilio && !isR2) {
+  if (!isTwilio && !isR2 && !isSupabase) {
     return NextResponse.json({ error: "Invalid recording URL" }, { status: 400 });
   }
 
