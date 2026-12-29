@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import DispoFunnelClient from './dispo-funnel-client'
+import { getRepTargets } from '@/app/actions/kpi/rep-targets'
 
 export default async function DispoFunnelPage({
   searchParams,
@@ -29,7 +30,7 @@ export default async function DispoFunnelPage({
 
   const admin = createAdminClient()
 
-  const [kpiRes, repsRes] = await Promise.all([
+  const [kpiRes, repsRes, repTargets] = await Promise.all([
     admin
       .from('kpi_events')
       .select('id, contact_id, kpi_name, occurred_at, lead_source, quality, stage, dispo_manager, dispo_lead_manager, ghl_user_name, user_id, potential_profit, contact_name')
@@ -43,6 +44,7 @@ export default async function DispoFunnelPage({
       .select('id, full_name, agent_type')
       .eq('company_id', companyId)
       .eq('is_active', true),
+    getRepTargets(companyId),
   ])
 
   const kpiEvents = (kpiRes.data ?? []).map(e => ({
@@ -54,6 +56,7 @@ export default async function DispoFunnelPage({
     <DispoFunnelClient
       kpiEvents={kpiEvents}
       reps={repsRes.data ?? []}
+      repTargets={repTargets}
     />
   )
 }

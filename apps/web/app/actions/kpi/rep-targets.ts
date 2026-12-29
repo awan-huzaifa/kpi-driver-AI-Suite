@@ -18,7 +18,7 @@ export async function getRepTargets(companyId: string): Promise<RepTargets> {
 
 export async function saveRepTarget(
   companyId: string,
-  repType: 'fus' | 'acq',
+  repType: 'fus' | 'acq' | 'dispo' | 'dispo_lm',
   stageKey: string,
   monthlyTarget: number | null,
 ): Promise<{ error?: string }> {

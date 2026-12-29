@@ -5,6 +5,7 @@ import { motion } from 'framer-motion'
 import { C } from '@/components/platform/brand'
 import DateRangePicker, { periodBounds, type DatePeriod } from '@/components/ui/date-range-picker'
 import SourcePicker from '../source-picker'
+import type { RepTargets } from '@/app/actions/kpi/rep-targets'
 
 type KpiEvent = {
   id: string
@@ -25,8 +26,9 @@ type KpiEvent = {
 type Rep = { id: string; full_name: string; agent_type: string | null }
 
 interface Props {
-  kpiEvents: KpiEvent[]
-  reps: Rep[]
+  kpiEvents:  KpiEvent[]
+  reps:       Rep[]
+  repTargets: RepTargets
 }
 
 function getRepName(e: KpiEvent): string {
@@ -295,7 +297,7 @@ const BUYER_SOURCES = new Set(['SEO', 'Inbound Buyer', 'PPL', 'DM', 'Listed'])
 
 type RatioData = { pct: number; from: number; to: number }
 
-export default function DispoFunnelClient({ kpiEvents, reps }: Props) {
+export default function DispoFunnelClient({ kpiEvents, reps, repTargets }: Props) {
   const [period,      setPeriod]      = useState<DatePeriod>('30d')
   const [customFrom,  setCustomFrom]  = useState('')
   const [customTo,    setCustomTo]    = useState('')
@@ -1365,8 +1367,10 @@ export default function DispoFunnelClient({ kpiEvents, reps }: Props) {
               </thead>
               <tbody>
                 {(() => {
-                  const maxLeads  = Math.max(...repRows.map(r => r.leads),  1)
-                  const maxClosed = Math.max(...repRows.map(r => r.closed), 1)
+                  const goalLeads  = repTargets['dispo:lead']        ?? null
+                  const goalClosed = repTargets['dispo:closed_deal'] ?? null
+                  const maxLeads   = goalLeads  ?? Math.max(...repRows.map(r => r.leads),  1)
+                  const maxClosed  = goalClosed ?? Math.max(...repRows.map(r => r.closed), 1)
                   const rankColors = ['#FFD700', '#C0C0C0', '#CD7F32']
                   const avatarPalette = [C.blue, C.green, C.yellow, '#9b59b6', '#e67e22', '#1abc9c', '#e74c3c']
                   return repRows.map((rep, i) => {
@@ -1392,8 +1396,9 @@ export default function DispoFunnelClient({ kpiEvents, reps }: Props) {
                           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                             <span style={{ fontSize: 14, fontWeight: 700, color: C.white }}>{rep.leads}</span>
                             <div style={{ height: 3, width: 64, background: 'rgba(255,255,255,0.07)', borderRadius: 2 }}>
-                              <div style={{ width: `${(rep.leads / maxLeads) * 100}%`, height: '100%', background: C.blue, borderRadius: 2 }} />
+                              <div style={{ width: `${Math.min((rep.leads / maxLeads) * 100, 100)}%`, height: '100%', background: goalLeads && rep.leads >= goalLeads ? C.green : C.blue, borderRadius: 2 }} />
                             </div>
+                            {goalLeads && <span style={{ fontSize: 9, fontWeight: 700, color: goalLeads && rep.leads >= goalLeads ? C.green : C.dimText }}>{rep.leads} / {goalLeads}</span>}
                           </div>
                         </td>
                         <td style={{ padding: '12px 20px', fontSize: 14, color: C.text }}>{rep.interested}</td>
@@ -1405,9 +1410,10 @@ export default function DispoFunnelClient({ kpiEvents, reps }: Props) {
                             <span style={{ fontSize: 14, fontWeight: rep.closed > 0 ? 700 : 400, color: rep.closed > 0 ? C.green : C.mutedText }}>{rep.closed}</span>
                             {rep.closed > 0 && (
                               <div style={{ height: 3, width: 64, background: 'rgba(255,255,255,0.07)', borderRadius: 2 }}>
-                                <div style={{ width: `${(rep.closed / maxClosed) * 100}%`, height: '100%', background: C.green, borderRadius: 2 }} />
+                                <div style={{ width: `${Math.min((rep.closed / maxClosed) * 100, 100)}%`, height: '100%', background: C.green, borderRadius: 2 }} />
                               </div>
                             )}
+                            {goalClosed && <span style={{ fontSize: 9, fontWeight: 700, color: rep.closed >= goalClosed ? C.green : C.dimText }}>{rep.closed} / {goalClosed}</span>}
                           </div>
                         </td>
                         <td style={{ padding: '12px 20px' }}>

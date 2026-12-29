@@ -275,31 +275,33 @@ const KEY_RATIOS = [
 // ── Full conversion matrix ────────────────────────────────────────────────────
 
 const MATRIX_COLS = [
-  { key: 'appointment_set',          label: 'Appt Set'     },
-  { key: 'appointment_held',         label: 'Appt Held'    },
-  { key: 'no_show',                  label: 'No-Show'      },
-  { key: 'appointment_cancelled',    label: 'Appt Cancel'  },
-  { key: 'live_transfer_successful', label: 'Live Trans.'  },
-  { key: 'offer_made',               label: 'Offer Made'   },
-  { key: 'rejected_offer',           label: 'Rej. Offer'   },
-  { key: 'contract_sent',            label: 'Cont. Sent'   },
-  { key: 'contract_rejected',        label: 'Cont. Rej.'   },
-  { key: 'contract_signed',          label: 'Signed'       },
-  { key: 'closed_deal',              label: 'Closed'       },
-  { key: 'cancelled_deal',           label: 'Cancelled'    },
+  { key: 'lead_assigned',            label: 'Lead Assigned'  },
+  { key: 'appointment_set',          label: 'Appointment S.' },
+  { key: 'appointment_held',         label: 'Appointment H.' },
+  { key: 'no_show',                  label: 'No-Show'        },
+  { key: 'appointment_cancelled',    label: 'Appointment C.' },
+  { key: 'live_transfer_successful', label: 'Live Transfer'  },
+  { key: 'offer_made',               label: 'Offer Made'     },
+  { key: 'rejected_offer',           label: 'Offer Rejected' },
+  { key: 'contract_sent',            label: 'Contract S.'    },
+  { key: 'contract_rejected',        label: 'Contract R.'    },
+  { key: 'contract_signed',          label: 'Contract Sig.'  },
+  { key: 'closed_deal',              label: 'Closed Deal'    },
+  { key: 'cancelled_deal',           label: 'Cancelled Deal' },
 ]
 
 const MATRIX_ROWS: { key: string; label: string; valid: Set<string> }[] = [
-  { key: 'lead',                   label: 'Lead',           valid: new Set(['appointment_set','appointment_held','no_show','appointment_cancelled','live_transfer_successful','offer_made','rejected_offer','contract_sent','contract_rejected','contract_signed','closed_deal','cancelled_deal']) },
-  { key: 'appointment_set',        label: 'Appt Set',       valid: new Set(['appointment_held','no_show','appointment_cancelled','offer_made','rejected_offer','contract_sent','contract_rejected','contract_signed','closed_deal','cancelled_deal']) },
-  { key: 'appointment_held',       label: 'Appt Held',      valid: new Set(['offer_made','rejected_offer','contract_sent','contract_signed','contract_rejected','closed_deal','cancelled_deal']) },
-  { key: 'live_transfer_successful', label: 'Live Transfer', valid: new Set(['offer_made','rejected_offer','contract_sent','contract_signed','contract_rejected','closed_deal','cancelled_deal']) },
-  { key: 'offer_made',             label: 'Offer Made',     valid: new Set(['rejected_offer','contract_sent','contract_signed','contract_rejected','closed_deal','cancelled_deal']) },
-  { key: 'rejected_offer',         label: 'Rej. Offer',     valid: new Set(['contract_sent','contract_signed','closed_deal','cancelled_deal']) },
-  { key: 'contract_sent',          label: 'Cont. Sent',     valid: new Set(['contract_rejected','contract_signed','closed_deal','cancelled_deal']) },
-  { key: 'contract_rejected',      label: 'Cont. Rejected', valid: new Set(['contract_signed','closed_deal','cancelled_deal']) },
-  { key: 'contract_signed',        label: 'Cont. Signed',   valid: new Set(['closed_deal','cancelled_deal']) },
-  { key: 'closed_deal',            label: 'Closed Deal',    valid: new Set(['cancelled_deal']) },
+  { key: 'lead',                   label: 'Lead',                valid: new Set(['lead_assigned','appointment_set','appointment_held','no_show','appointment_cancelled','live_transfer_successful','offer_made','rejected_offer','contract_sent','contract_rejected','contract_signed','closed_deal','cancelled_deal']) },
+  { key: 'lead_assigned',          label: 'Lead Assigned',       valid: new Set(['appointment_set','appointment_held','no_show','appointment_cancelled','live_transfer_successful','offer_made','rejected_offer','contract_sent','contract_rejected','contract_signed','closed_deal','cancelled_deal']) },
+  { key: 'appointment_set',        label: 'Appointment Set',     valid: new Set(['appointment_held','no_show','appointment_cancelled','offer_made','rejected_offer','contract_sent','contract_rejected','contract_signed','closed_deal','cancelled_deal']) },
+  { key: 'appointment_held',       label: 'Appointment Held',    valid: new Set(['offer_made','rejected_offer','contract_sent','contract_signed','contract_rejected','closed_deal','cancelled_deal']) },
+  { key: 'live_transfer_successful', label: 'Live Transfer',     valid: new Set(['offer_made','rejected_offer','contract_sent','contract_signed','contract_rejected','closed_deal','cancelled_deal']) },
+  { key: 'offer_made',             label: 'Offer Made',          valid: new Set(['rejected_offer','contract_sent','contract_signed','contract_rejected','closed_deal','cancelled_deal']) },
+  { key: 'rejected_offer',         label: 'Offer Rejected',      valid: new Set(['contract_sent','contract_signed','closed_deal','cancelled_deal']) },
+  { key: 'contract_sent',          label: 'Contract Sent',       valid: new Set(['contract_rejected','contract_signed','closed_deal','cancelled_deal']) },
+  { key: 'contract_rejected',      label: 'Contract Rejected',   valid: new Set(['contract_signed','closed_deal','cancelled_deal']) },
+  { key: 'contract_signed',        label: 'Contract Signed',     valid: new Set(['closed_deal','cancelled_deal']) },
+  { key: 'closed_deal',            label: 'Closed Deal',         valid: new Set(['cancelled_deal']) },
 ]
 
 // ── Speed to KPI config — all forward pairs ───────────────────────────────────
@@ -1390,9 +1392,8 @@ export default function AcqFunnelClient({ kpiEvents, callLogs, smsLogs, reps, sp
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span style={{ fontSize: 9, fontWeight: 700, color: metGoal ? dc(card.accent) : 'var(--th-text-muted)', letterSpacing: '0.03em' }}>
-                        {metGoal ? '✓ Goal hit' : `${card.value} / ${goalCount}`}
+                        {metGoal ? '✓ ' : ''}{card.value} / {goalCount}
                       </span>
-                      <span style={{ fontSize: 9, color: 'var(--th-text-muted)' }}>goal {goalCount}</span>
                     </div>
                   </div>
                 )}

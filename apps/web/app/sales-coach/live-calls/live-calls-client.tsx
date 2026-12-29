@@ -219,8 +219,13 @@ function DetailModal({ call, onClose, currentUserId, localDisputeMap, onDisputeC
   const [showTranscript, setShowTranscript] = useState(false);
   const [transcript, setTranscript] = useState<string | null>(null);
   const [transcriptLoading, setTranscriptLoading] = useState(false);
+  const [speaking,         setSpeaking]         = useState(false);
+  const [activeWordIndex,  setActiveWordIndex]  = useState(-1);
+  const wordIdxRef = useRef(0);
   const ev = call.evaluation;
   const sc = scoreColor(call.score);
+
+  useEffect(() => () => { window.speechSynthesis.cancel(); }, []);
 
   async function handleTranscriptToggle() {
     if (!showTranscript && transcript === null) {
@@ -244,10 +249,10 @@ function DetailModal({ call, onClose, currentUserId, localDisputeMap, onDisputeC
         exit={{ opacity: 0 }}
         onClick={onClose}
         style={{
-          position: "fixed", inset: 0, zIndex: 50,
+          position: "fixed", top: 0, right: 0, bottom: 0, left: 248, zIndex: 50,
           background: "rgba(0,0,0,0.75)", backdropFilter: "blur(8px)",
           display: "flex", alignItems: "flex-start", justifyContent: "center",
-          padding: "80px 24px 24px",
+          padding: "60px 24px 24px",
         }}
       >
         <motion.div
@@ -734,6 +739,77 @@ function DetailModal({ call, onClose, currentUserId, localDisputeMap, onDisputeC
               </motion.div>
             )}
 
+            {/* Call Summary */}
+            {ev?.call_summary && (
+              <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, delay: 0.50 }}
+                style={{ borderRadius: 14, border: "1px solid rgba(48,125,192,0.2)", background: "rgba(48,125,192,0.05)" }}>
+                {/* Header row */}
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 16px", borderBottom: "1px solid rgba(48,125,192,0.12)" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+                    <Mic size={13} style={{ color: "#307DC0" }} />
+                    <span style={{ fontSize: 11, fontWeight: 800, color: "#307DC0", textTransform: "uppercase", letterSpacing: "0.08em" }}>Call Summary</span>
+                  </div>
+                  <button
+                    onClick={() => {
+                      if (speaking) {
+                        window.speechSynthesis.cancel();
+                        setSpeaking(false);
+                        setActiveWordIndex(-1);
+                      } else {
+                        window.speechSynthesis.cancel();
+                        wordIdxRef.current = 0;
+
+                        const utt = new SpeechSynthesisUtterance(ev.call_summary!);
+                        utt.rate = 0.95;
+
+                        // Primary: onboundary word counter (exact sync)
+                        utt.onboundary = (e) => {
+                          if (e.name !== "word") return;
+                          setActiveWordIndex(wordIdxRef.current);
+                          wordIdxRef.current++;
+                        };
+
+
+                        const done = () => { setSpeaking(false); setActiveWordIndex(-1); };
+                        utt.onend   = done;
+                        utt.onerror = done;
+                        window.speechSynthesis.speak(utt);
+                        setSpeaking(true);
+                      }
+                    }}
+                    style={{
+                      display: "flex", alignItems: "center", gap: 6,
+                      padding: "5px 12px", borderRadius: 8, border: "none", cursor: "pointer",
+                      fontSize: 11, fontWeight: 700, letterSpacing: "0.04em",
+                      background: speaking ? "rgba(237,31,36,0.12)" : "rgba(48,125,192,0.12)",
+                      color: speaking ? "#ED1F24" : "#307DC0",
+                      transition: "background 0.15s, color 0.15s",
+                    }}
+                  >
+                    {speaking ? <><VolumeX size={12} /> Stop</> : <><Volume2 size={12} /> Listen</>}
+                  </button>
+                </div>
+                {/* Body — word-highlighted during TTS */}
+                <p style={{ margin: 0, padding: "14px 16px", fontSize: 13, color: "#94a3b8", lineHeight: 1.8 }}>
+                  {(() => {
+                    const text = ev.call_summary!;
+                    const tokens = [...text.matchAll(/(\S+)(\s*)/g)];
+                    return tokens.map((m, i) => (
+                      <React.Fragment key={i}>
+                        <span style={i === activeWordIndex ? {
+                          background: "rgba(48,125,192,0.35)", borderRadius: 3,
+                          color: "#e2e8f0", padding: "0 2px",
+                        } : {}}>
+                          {m[1]}
+                        </span>
+                        {m[2]}
+                      </React.Fragment>
+                    ));
+                  })()}
+                </p>
+              </motion.div>
+            )}
+
             {/* Transcript */}
             <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, delay: 0.52 }}
               style={{ borderTop: "1px solid rgba(255,255,255,0.05)", paddingTop: 16 }}>
@@ -866,8 +942,6 @@ export default function LiveCallsClient({ calls, totalCalls, filteredCount, scor
 
 
   const [leadSource,   setLeadSource]   = useState("all");
-  const [expandedRow,  setExpandedRow]  = useState<string | null>(null);
-  const [speakingRow,  setSpeakingRow]  = useState<string | null>(null);
 
   const isAdmin = accessRole === "admin" || accessRole === "super_admin";
 
@@ -1120,13 +1194,9 @@ export default function LiveCallsClient({ calls, totalCalls, filteredCount, scor
               const sc = scoreColor(c.score);
               const rs = resultStyle(c.call_result);
               const agentName = c.agent?.full_name ?? c.agent_phone;
-              const isExpanded = expandedRow === c.id;
-              const summary = c.evaluation?.call_summary;
-              const colCount = showCost ? 12 : 11;
               return (
-                <React.Fragment key={c.id}>
                 <motion.tr
-                  key={`row-${c.id}`}
+                  key={c.id}
                   initial={{ opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, x: -8 }}
@@ -1267,56 +1337,11 @@ export default function LiveCallsClient({ calls, totalCalls, filteredCount, scor
                     </td>
                   )}
 
-                  {/* Expand / Arrow */}
+                  {/* Arrow */}
                   <td style={{ padding: "12px 10px", width: 28 }}>
-                    {summary ? (
-                      <button
-                        onClick={e => { e.stopPropagation(); if (isExpanded) { window.speechSynthesis.cancel(); setSpeakingRow(null); } setExpandedRow(isExpanded ? null : c.id); }}
-                        style={{ background: "none", border: "none", cursor: "pointer", color: isExpanded ? "#307DC0" : "#334155", display: "flex", padding: 0, transition: "color 0.15s" }}
-                      >
-                        <ChevronDown size={13} style={{ transform: isExpanded ? "rotate(180deg)" : "rotate(0deg)", transition: "transform 0.2s" }} />
-                      </button>
-                    ) : (
-                      <ChevronRight size={13} style={{ color: "#334155" }} />
-                    )}
+                    <ChevronRight size={13} style={{ color: "#334155" }} />
                   </td>
                 </motion.tr>
-                {/* Summary strip */}
-                {isExpanded && summary && (
-                  <tr key={`summary-${c.id}`} style={{ background: "rgba(48,125,192,0.03)", borderBottom: "1px solid rgba(255,255,255,0.03)" }}>
-                    <td colSpan={colCount} style={{ padding: "10px 20px 14px 20px" }}>
-                      <div style={{ display: "flex", alignItems: "flex-start", gap: 10, maxWidth: 920 }}>
-                        <p style={{ margin: 0, flex: 1, fontSize: 12, color: "#94a3b8", lineHeight: 1.7 }}>{summary}</p>
-                        <button
-                          onClick={e => {
-                            e.stopPropagation();
-                            if (speakingRow === c.id) {
-                              window.speechSynthesis.cancel();
-                              setSpeakingRow(null);
-                            } else {
-                              window.speechSynthesis.cancel();
-                              const utt = new SpeechSynthesisUtterance(summary);
-                              utt.rate = 0.95;
-                              utt.onend = () => setSpeakingRow(null);
-                              utt.onerror = () => setSpeakingRow(null);
-                              window.speechSynthesis.speak(utt);
-                              setSpeakingRow(c.id);
-                            }
-                          }}
-                          title={speakingRow === c.id ? "Stop" : "Read aloud"}
-                          style={{
-                            flexShrink: 0, marginTop: 2, background: "none", border: "none", cursor: "pointer", padding: 4, borderRadius: 6,
-                            color: speakingRow === c.id ? "#ED1F24" : "#475569",
-                            transition: "color 0.15s",
-                          }}
-                        >
-                          {speakingRow === c.id ? <VolumeX size={14} /> : <Volume2 size={14} />}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                )}
-                </React.Fragment>
               );
             })}
             </AnimatePresence>

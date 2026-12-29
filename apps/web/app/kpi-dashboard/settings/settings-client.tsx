@@ -69,6 +69,24 @@ const ALL_KPI_STAGES = [
 const FUS_STAGES = ALL_KPI_STAGES
 const ACQ_STAGES = ALL_KPI_STAGES
 
+const DISPO_STAGES = [
+  { key: 'lead',                         label: 'Lead'                  },
+  { key: 'lead_assigned',                label: 'Lead Assigned'         },
+  { key: 'interested',                   label: 'Interested'            },
+  { key: 'showing_requested',            label: 'Showing Requested'     },
+  { key: 'showing_set',                  label: 'Showing Set'           },
+  { key: 'showing_held',                 label: 'Showing Held'          },
+  { key: 'no_show',                      label: 'No Show'               },
+  { key: 'showing_cancelled',            label: 'Showing Cancelled'     },
+  { key: 'offer_received',               label: 'Offer Received'        },
+  { key: 'offer_rejected',               label: 'Offer Rejected'        },
+  { key: 'contract_sent_received',       label: 'Contract Sent/Recv.'   },
+  { key: 'contract_rejected',            label: 'Contract Rejected'     },
+  { key: 'contract_signed',              label: 'Contract Signed'       },
+  { key: 'cancelled_deal',               label: 'Cancelled Deal'        },
+  { key: 'closed_deal',                  label: 'Closed Deal'           },
+]
+
 const FUNNEL_STAGES = [
   { key: 'lead',                     label: 'Lead'            },
   { key: 'lead_assigned',            label: 'Lead Assigned'   },
@@ -102,7 +120,7 @@ export default function SettingsClient({
 }: Props) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
-  const [activeTab, setActiveTab] = useState<'lead-sources' | 'acq-goals' | 'fus-goals' | 'speed-goals'>('lead-sources')
+  const [activeTab, setActiveTab] = useState<'lead-sources' | 'acq-goals' | 'fus-goals' | 'dispo-goals' | 'dispo-lm-goals' | 'speed-goals'>('lead-sources')
   const [mappings, setMappings] = useState<Mapping[]>(initialMappings)
   const [unmapped, setUnmapped] = useState<string[]>(initialUnmapped)
   const [drafts,      setDrafts]      = useState<Record<string, string>>({})
@@ -153,6 +171,14 @@ export default function SettingsClient({
     initialSpeedGoals['contact_rate'] != null ? String(initialSpeedGoals['contact_rate']) : ''
   )
 
+  // Outbound calls / SMS daily targets — stored as raw count in goal_hours column
+  const [callsDraft, setCallsDraft] = useState<string>(
+    initialSpeedGoals['outbound_calls_daily'] != null ? String(initialSpeedGoals['outbound_calls_daily']) : ''
+  )
+  const [smsDraft, setSmsDraft] = useState<string>(
+    initialSpeedGoals['outbound_sms_daily'] != null ? String(initialSpeedGoals['outbound_sms_daily']) : ''
+  )
+
   // Speed to first contact — stored in hours; display in selected unit
   const initSfcHours = initialSpeedGoals['speed_to_first_contact']
   const initSfcUnit  = detectUnit(initSfcHours)
@@ -195,7 +221,7 @@ export default function SettingsClient({
     finally { setPinnedSaving(false) }
   }
 
-  async function handleSaveRepTarget(repType: 'fus' | 'acq', stageKey: string, rawValue: string) {
+  async function handleSaveRepTarget(repType: 'fus' | 'acq' | 'dispo' | 'dispo_lm', stageKey: string, rawValue: string) {
     if (!companyId) return
     const key = `${repType}:${stageKey}`
     const val = rawValue !== '' && Number(rawValue) > 0 ? Math.round(Number(rawValue)) : null
@@ -219,8 +245,8 @@ export default function SettingsClient({
     // compute stored value (hours for speed, raw % for contact_rate)
     let storedVal: number | null = null
     if (rawValue !== '' && Number(rawValue) > 0) {
-      if (key === 'contact_rate') {
-        storedVal = Math.min(100, Math.max(0, Number(rawValue)))
+      if (key === 'contact_rate' || key === 'outbound_calls_daily' || key === 'outbound_sms_daily') {
+        storedVal = Math.max(0, Number(rawValue))
       } else {
         const n = Number(rawValue)
         if (unit === 'min')      storedVal = n / 60
@@ -364,10 +390,12 @@ const existingCategories = useMemo(() =>
       {/* ── Tab toggle ── */}
       {(() => {
         const tabs: { key: typeof activeTab; label: string }[] = [
-          { key: 'lead-sources', label: 'Lead Sources' },
-          { key: 'acq-goals',    label: 'ACQ Goals'    },
-          { key: 'fus-goals',    label: 'FUS Goals'    },
-          { key: 'speed-goals',  label: 'Speed Goals'  },
+          { key: 'lead-sources',  label: 'Lead Sources'  },
+          { key: 'acq-goals',     label: 'ACQ Goals'     },
+          { key: 'fus-goals',     label: 'FUS Goals'     },
+          { key: 'dispo-goals',   label: 'Dispo Goals'   },
+          { key: 'dispo-lm-goals',label: 'Dispo LM Goals'},
+          { key: 'speed-goals',   label: 'Speed Goals'   },
         ]
         return (
           <div style={{
@@ -765,6 +793,84 @@ const existingCategories = useMemo(() =>
                 )
               })()}
 
+              {/* Outbound Calls daily goal */}
+              {(() => {
+                const key = 'outbound_calls_daily'
+                const isSaved  = actSavedKeys.has(key)
+                const isSaving = actSavingKeys.has(key)
+                const hasVal   = callsDraft !== '' && Number(callsDraft) > 0
+                return (
+                  <div style={{
+                    background: isSaved ? 'rgba(67,183,73,0.06)' : hasVal ? 'rgba(252,175,23,0.03)' : 'rgba(255,255,255,0.025)',
+                    border: `1px solid ${isSaved ? C.green : hasVal ? 'rgba(252,175,23,0.3)' : bd}`,
+                    borderRadius: 12, padding: '16px 18px', transition: 'all 0.2s',
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                      <div>
+                        <div style={{ fontSize: 13, fontWeight: 700, color: C.white }}>Outbound Calls Daily Goal</div>
+                        <div style={{ fontSize: 11, color: C.dimText, marginTop: 2 }}>Target number of outbound calls per rep per day</div>
+                      </div>
+                      {isSaved  && <span style={{ fontSize: 11, fontWeight: 700, color: C.green }}>✓ Saved</span>}
+                      {isSaving && <span style={{ fontSize: 11, color: C.dimText }}>Saving…</span>}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <input
+                        type="number" min="0" step="1"
+                        value={callsDraft}
+                        onChange={e => setCallsDraft(e.target.value)}
+                        onBlur={e => handleSaveActivity(key, e.target.value)}
+                        placeholder="e.g. 20"
+                        style={{
+                          background: 'rgba(13,28,42,0.8)', border: `1px solid ${isSaved ? C.green : hasVal ? 'rgba(252,175,23,0.4)' : bd}`,
+                          borderRadius: 7, color: C.text, fontSize: 14, padding: '8px 12px', width: 90, outline: 'none',
+                        }}
+                      />
+                      <span style={{ fontSize: 14, fontWeight: 700, color: C.dimText }}>/day</span>
+                      {hasVal && <span style={{ fontSize: 12, color: C.yellow, fontWeight: 600, marginLeft: 4 }}>goal: {callsDraft} calls</span>}
+                    </div>
+                  </div>
+                )
+              })()}
+
+              {/* Outbound SMS daily goal */}
+              {(() => {
+                const key = 'outbound_sms_daily'
+                const isSaved  = actSavedKeys.has(key)
+                const isSaving = actSavingKeys.has(key)
+                const hasVal   = smsDraft !== '' && Number(smsDraft) > 0
+                return (
+                  <div style={{
+                    background: isSaved ? 'rgba(67,183,73,0.06)' : hasVal ? 'rgba(67,183,73,0.03)' : 'rgba(255,255,255,0.025)',
+                    border: `1px solid ${isSaved ? C.green : hasVal ? 'rgba(67,183,73,0.3)' : bd}`,
+                    borderRadius: 12, padding: '16px 18px', transition: 'all 0.2s',
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                      <div>
+                        <div style={{ fontSize: 13, fontWeight: 700, color: C.white }}>Outbound SMS Daily Goal</div>
+                        <div style={{ fontSize: 11, color: C.dimText, marginTop: 2 }}>Target number of outbound SMS per rep per day</div>
+                      </div>
+                      {isSaved  && <span style={{ fontSize: 11, fontWeight: 700, color: C.green }}>✓ Saved</span>}
+                      {isSaving && <span style={{ fontSize: 11, color: C.dimText }}>Saving…</span>}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <input
+                        type="number" min="0" step="1"
+                        value={smsDraft}
+                        onChange={e => setSmsDraft(e.target.value)}
+                        onBlur={e => handleSaveActivity(key, e.target.value)}
+                        placeholder="e.g. 30"
+                        style={{
+                          background: 'rgba(13,28,42,0.8)', border: `1px solid ${isSaved ? C.green : hasVal ? 'rgba(67,183,73,0.4)' : bd}`,
+                          borderRadius: 7, color: C.text, fontSize: 14, padding: '8px 12px', width: 90, outline: 'none',
+                        }}
+                      />
+                      <span style={{ fontSize: 14, fontWeight: 700, color: C.dimText }}>/day</span>
+                      {hasVal && <span style={{ fontSize: 12, color: C.green, fontWeight: 600, marginLeft: 4 }}>goal: {smsDraft} SMS</span>}
+                    </div>
+                  </div>
+                )
+              })()}
+
               {actError && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(237,31,36,0.1)', border: `1px solid ${C.red}`, borderRadius: 8, padding: '8px 12px', fontSize: 12, color: C.red }}>
                   <AlertCircle size={12} /> {actError}
@@ -1050,6 +1156,138 @@ const existingCategories = useMemo(() =>
             </div>
           </div>
 
+          </>}
+
+          {/* ── Dispo Goals tab ── */}
+          {activeTab === 'dispo-goals' && <>
+          <div style={{ background: C.card, border: `1px solid ${bd}`, borderRadius: 14, overflow: 'hidden' }}>
+            <div style={{ padding: '16px 24px', borderBottom: `1px solid ${bd}`, display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div style={{ width: 30, height: 30, borderRadius: 8, background: 'rgba(124,58,237,0.12)', border: '1px solid rgba(124,58,237,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Tag size={14} style={{ color: '#7c3aed' }} />
+              </div>
+              <div>
+                <div style={{ fontSize: 14, fontWeight: 700, color: C.white }}>Dispo Monthly Goals</div>
+                <div style={{ fontSize: 11, color: C.dimText, marginTop: 1 }}>How many of each stage should a Dispo manager hit per month</div>
+              </div>
+            </div>
+            <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: 24 }}>
+              <div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 10 }}>
+                  {DISPO_STAGES.map(stage => {
+                    const key      = `dispo:${stage.key}`
+                    const val      = repDrafts[key] ?? ''
+                    const hasVal   = val !== '' && Number(val) > 0
+                    const isSaved  = repSavedKeys.has(key)
+                    const isSaving = repSavingKeys.has(key)
+                    const color    = '#7c3aed'
+                    return (
+                      <div key={key} style={{
+                        background: isSaved ? 'rgba(67,183,73,0.06)' : hasVal ? 'rgba(124,58,237,0.08)' : 'rgba(255,255,255,0.025)',
+                        border: `1px solid ${isSaved ? C.green : hasVal ? 'rgba(124,58,237,0.35)' : 'rgba(255,255,255,0.07)'}`,
+                        borderRadius: 10, padding: '12px 14px', transition: 'all 0.2s',
+                      }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                          <div style={{ fontSize: 11, fontWeight: 600, color: isSaved ? C.green : hasVal ? color : C.mutedText }}>
+                            {stage.label}
+                          </div>
+                          {isSaved  && <span style={{ fontSize: 9, fontWeight: 700, color: C.green }}>✓ Saved</span>}
+                          {isSaving && <span style={{ fontSize: 9, color: C.dimText }}>Saving…</span>}
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <input
+                            type="number" min="0" step="1"
+                            value={val}
+                            onChange={e => setRepDrafts(prev => ({ ...prev, [key]: e.target.value }))}
+                            onBlur={e => handleSaveRepTarget('dispo', stage.key, e.target.value)}
+                            placeholder="—"
+                            style={{
+                              background: 'rgba(13,28,42,0.8)',
+                              border: `1px solid ${isSaved ? C.green : hasVal ? 'rgba(124,58,237,0.4)' : bd}`,
+                              borderRadius: 7, color: C.text, fontSize: 14,
+                              padding: '5px 8px', width: 70, outline: 'none',
+                              transition: 'border-color 0.2s',
+                            }}
+                          />
+                          <span style={{ fontSize: 12, color: C.dimText, fontWeight: 600 }}>/mo</span>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+              {repError && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(237,31,36,0.1)', border: `1px solid ${C.red}`, borderRadius: 8, padding: '8px 12px', fontSize: 12, color: C.red }}>
+                  <AlertCircle size={12} /> {repError}
+                </div>
+              )}
+            </div>
+          </div>
+          </>}
+
+          {/* ── Dispo LM Goals tab ── */}
+          {activeTab === 'dispo-lm-goals' && <>
+          <div style={{ background: C.card, border: `1px solid ${bd}`, borderRadius: 14, overflow: 'hidden' }}>
+            <div style={{ padding: '16px 24px', borderBottom: `1px solid ${bd}`, display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div style={{ width: 30, height: 30, borderRadius: 8, background: 'rgba(8,145,178,0.12)', border: '1px solid rgba(8,145,178,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Tag size={14} style={{ color: '#0891b2' }} />
+              </div>
+              <div>
+                <div style={{ fontSize: 14, fontWeight: 700, color: C.white }}>Dispo Lead Manager Monthly Goals</div>
+                <div style={{ fontSize: 11, color: C.dimText, marginTop: 1 }}>How many of each stage should a Dispo lead manager hit per month</div>
+              </div>
+            </div>
+            <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: 24 }}>
+              <div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 10 }}>
+                  {DISPO_STAGES.map(stage => {
+                    const key      = `dispo_lm:${stage.key}`
+                    const val      = repDrafts[key] ?? ''
+                    const hasVal   = val !== '' && Number(val) > 0
+                    const isSaved  = repSavedKeys.has(key)
+                    const isSaving = repSavingKeys.has(key)
+                    const color    = '#0891b2'
+                    return (
+                      <div key={key} style={{
+                        background: isSaved ? 'rgba(67,183,73,0.06)' : hasVal ? 'rgba(8,145,178,0.08)' : 'rgba(255,255,255,0.025)',
+                        border: `1px solid ${isSaved ? C.green : hasVal ? 'rgba(8,145,178,0.35)' : 'rgba(255,255,255,0.07)'}`,
+                        borderRadius: 10, padding: '12px 14px', transition: 'all 0.2s',
+                      }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+                          <div style={{ fontSize: 11, fontWeight: 600, color: isSaved ? C.green : hasVal ? color : C.mutedText }}>
+                            {stage.label}
+                          </div>
+                          {isSaved  && <span style={{ fontSize: 9, fontWeight: 700, color: C.green }}>✓ Saved</span>}
+                          {isSaving && <span style={{ fontSize: 9, color: C.dimText }}>Saving…</span>}
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <input
+                            type="number" min="0" step="1"
+                            value={val}
+                            onChange={e => setRepDrafts(prev => ({ ...prev, [key]: e.target.value }))}
+                            onBlur={e => handleSaveRepTarget('dispo_lm', stage.key, e.target.value)}
+                            placeholder="—"
+                            style={{
+                              background: 'rgba(13,28,42,0.8)',
+                              border: `1px solid ${isSaved ? C.green : hasVal ? 'rgba(8,145,178,0.4)' : bd}`,
+                              borderRadius: 7, color: C.text, fontSize: 14,
+                              padding: '5px 8px', width: 70, outline: 'none',
+                              transition: 'border-color 0.2s',
+                            }}
+                          />
+                          <span style={{ fontSize: 12, color: C.dimText, fontWeight: 600 }}>/mo</span>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+              {repError && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(237,31,36,0.1)', border: `1px solid ${C.red}`, borderRadius: 8, padding: '8px 12px', fontSize: 12, color: C.red }}>
+                  <AlertCircle size={12} /> {repError}
+                </div>
+              )}
+            </div>
+          </div>
           </>}
 
           {/* ── FUS Goals tab ── */}
