@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
-import { useSearchParams } from "next/navigation";
+import React, { useState, useMemo, useEffect, useTransition, useCallback, useRef } from "react";
+import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Phone, PhoneIncoming, PhoneOutgoing, ExternalLink, X,
   TrendingUp, TrendingDown, ChevronDown, Search, ChevronRight,
-  Mic, Target, Clock, Calendar, Download, Flag,
+  Mic, Target, Clock, Calendar, Download, Flag, Volume2, VolumeX,
 } from "lucide-react";
 import { submitDispute } from "@/app/actions/sales-coach/disputes";
 import { getDisputeCategories } from "@/lib/sales-coach/dispute-constants";
@@ -52,6 +52,7 @@ interface Evaluation {
   criteria?:         CriterionResult[];
   metrics?:          { talk_ratio: number | null; longest_monologue_s: number | null; open_questions: number | null; interruptions: number | null; silence_after_number_s: number | null; known_info_reasked: number | null; } | null;
   coaching?:         CoachingV2 | null;
+  call_summary?:     string | null;
   penalties?:        (PenaltyV2 | PenaltyV1)[];
   auto_fail?:        { code: string; evidence: string } | null;
   flags?:            string[];
@@ -114,10 +115,30 @@ interface LiveCall {
   agent:         { full_name: string | null; agent_type: string; access_role: string } | null;
 }
 
+export interface InitialFilters {
+  period:      string;
+  customFrom:  string;
+  customTo:    string;
+  direction:   string;
+  duration:    string;
+  role:        string;
+  scorable:    string;
+  company:     string;
+  agentIds:    string[];
+  search:      string;
+}
+
 interface Props {
   calls:                 LiveCall[];
   totalCalls:            number;
+  filteredCount:         number;
+  scorableCount:         number;
+  avgScore:              number | null;
+  page:                  number;
+  pageSize:              number;
+  agents:                { value: string; label: string; agentType: string }[];
   companies:             { id: string; name: string }[];
+  initialFilters:        InitialFilters;
   accessRole:            AccessRole;
   showCost?:             boolean;
   currentUserId?:        string;
@@ -446,11 +467,11 @@ function DetailModal({ call, onClose, currentUserId, localDisputeMap, onDisputeC
             {call.scorable && ev?.core_score != null && (
               <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, delay: 0.16 }}>
                 <SectionHeader icon={Target} label="Score Breakdown" color="#307DC0" />
-                <div style={{ display: "grid", gridTemplateColumns: "3fr 1fr 1fr", gap: 8, marginTop: 10 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "3fr 1fr 1fr", gap: 8, marginTop: 10, alignItems: "end" }}>
                   {[
                     { label: "Agent Core", score: ev.core_score, max: 60 },
                     { label: "FROM",       score: ev.from_score ?? 0, max: ev.tw_applied ? 0 : 20 },
-                    { label: ev.tw_applied ? "TW (replaces FROM+TO)" : "TO", score: ev.to_score ?? 0, max: ev.tw_applied ? 40 : 20 },
+                    { label: ev.tw_applied ? "DM Route (TW)" : "TO", score: ev.to_score ?? 0, max: ev.tw_applied ? 40 : 20 },
                   ].filter(s => s.max > 0).map(({ label, score, max }) => {
                     const pct = Math.min(100, Math.round(((score ?? 0) / max) * 100));
                     const sc2 = scoreColor(pct);
@@ -555,6 +576,28 @@ function DetailModal({ call, onClose, currentUserId, localDisputeMap, onDisputeC
               </motion.div>
             )}
 
+            {/* V2 — Behavioral / Tactical / Strategic */}
+            {call.scorable && ev?.from_block && (ev?.coaching_actions?.length ?? 0) > 0 && (
+              <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, delay: 0.34 }}>
+                <SectionHeader icon={Target} label="Action Breakdown" color="#94a3b8" />
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10, marginTop: 10 }}>
+                  {ev!.coaching_actions!.map((a, i) => {
+                    const tc = a.type === "behavioral" ? { color: "#307DC0", bg: "rgba(48,125,192,0.08)", border: "rgba(48,125,192,0.2)" }
+                             : a.type === "tactical"   ? { color: "#FCAF17", bg: "rgba(252,175,23,0.06)",  border: "rgba(252,175,23,0.2)"  }
+                             :                           { color: "#43B749", bg: "rgba(67,183,73,0.06)",   border: "rgba(67,183,73,0.2)"   };
+                    return (
+                      <div key={i} style={{ padding: "12px 14px", borderRadius: 12, display: "flex", flexDirection: "column", gap: 8, background: "rgba(255,255,255,0.025)", border: "1px solid rgba(255,255,255,0.05)" }}>
+                        <span style={{ fontSize: 9, fontWeight: 800, padding: "2px 8px", borderRadius: 5, alignSelf: "flex-start", textTransform: "uppercase", letterSpacing: "0.07em", color: tc.color, background: tc.bg, border: `1px solid ${tc.border}` }}>
+                          {a.type}
+                        </span>
+                        <span style={{ fontSize: 12, color: "#94a3b8", lineHeight: 1.6 }}>{a.action}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </motion.div>
+            )}
+
             {/* Penalties — handle both V1 and V2 shapes */}
             {call.scorable && (ev?.penalties?.length ?? 0) > 0 && (
               <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, delay: 0.36 }}>
@@ -655,7 +698,7 @@ function DetailModal({ call, onClose, currentUserId, localDisputeMap, onDisputeC
             )}
 
             {/* V1 fallback — Coaching Actions */}
-            {call.scorable && (ev?.coaching_actions?.length ?? 0) > 0 && (
+            {call.scorable && !ev?.from_block && (ev?.coaching_actions?.length ?? 0) > 0 && (
               <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, delay: 0.52 }}>
                 <SectionHeader icon={Mic} label="Coaching Actions" color="#94a3b8" />
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10, marginTop: 10 }}>
@@ -744,16 +787,26 @@ function SectionHeader({ icon: Icon, label, color }: { icon?: React.ElementType;
 
 /* ── Main component ──────────────────────────────────────────────── */
 
-export default function LiveCallsClient({ calls, totalCalls, companies, accessRole, showCost = false, currentUserId, disputedCallMap = {} }: Props) {
+export default function LiveCallsClient({ calls, totalCalls, filteredCount, scorableCount, avgScore: avgScoreServer, page, pageSize, agents: agentsProp, companies, initialFilters, accessRole, showCost = false, currentUserId, disputedCallMap = {} }: Props) {
   const searchParams = useSearchParams();
-  const [selected,   setSelected]   = useState<LiveCall | null>(null);
-  const [disputeOpen, setDisputeOpen] = useState(false);
+  const router       = useRouter();
+  const pathname     = usePathname();
+  const [isPending, startTransition] = useTransition();
+
+  // ── UI-only state (not in URL) ───────────────────────────────────────────
+  const [selected,        setSelected]        = useState<LiveCall | null>(null);
+  const [disputeOpen,     setDisputeOpen]     = useState(false);
   const [disputeCategory, setDisputeCategory] = useState<string>("FROM Block");
-  const [disputeReason, setDisputeReason] = useState("");
-  const [disputeLoading, setDisputeLoading] = useState(false);
-  const [disputeError, setDisputeError] = useState<string | null>(null);
-  const [disputeSuccess, setDisputeSuccess] = useState(false);
+  const [disputeReason,   setDisputeReason]   = useState("");
+  const [disputeLoading,  setDisputeLoading]  = useState(false);
+  const [disputeError,    setDisputeError]    = useState<string | null>(null);
+  const [disputeSuccess,  setDisputeSuccess]  = useState(false);
   const [localDisputeMap, setLocalDisputeMap] = useState<Record<string, string>>(disputedCallMap);
+  const [exportOpen,      setExportOpen]      = useState(false);
+
+  // Search is local with debounce so typing feels instant
+  const [searchText, setSearchText] = useState(initialFilters.search);
+  const searchDebounce = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const callId = searchParams.get("callId");
@@ -762,19 +815,59 @@ export default function LiveCallsClient({ calls, totalCalls, companies, accessRo
       if (match) setSelected(match);
     }
   }, []);
-  const [companyId,  setCompanyId]  = useState<string>("all");
-  const [agentIds,   setAgentIds]   = useState<string[]>([]);
-  const [search,     setSearch]     = useState("");
-  const [direction,  setDirection]  = useState<string>("all");
-  const [duration,   setDuration]   = useState<string>("2");
-  const [role,       setRole]       = useState<string>("all");
-  const [scorable,   setScorable]   = useState<string>("scorable");
-  const [leadSource,  setLeadSource]  = useState<string>("all");
-  const [period,      setPeriod]      = useState<DatePeriod>("today");
-  const [customFrom,  setCustomFrom]  = useState("");
-  const [customTo,    setCustomTo]    = useState("");
-  const [page,        setPage]        = useState(1);
-  const [exportOpen,  setExportOpen]  = useState(false);
+
+  // ── URL-based filter state (read from initialFilters prop) ───────────────
+  const companyId   = initialFilters.company;
+  const agentIds    = initialFilters.agentIds;
+  const direction   = initialFilters.direction;
+  const duration    = initialFilters.duration;
+  const role        = initialFilters.role;
+  const scorable    = initialFilters.scorable;
+  const period      = initialFilters.period as DatePeriod;
+  const customFrom  = initialFilters.customFrom;
+  const customTo    = initialFilters.customTo;
+
+  // ── Update URL helper (resets page on filter changes) ───────────────────
+  const pushFilters = useCallback((updates: Partial<InitialFilters & { page: number }>) => {
+    const next = { ...initialFilters, ...updates };
+    const params = new URLSearchParams();
+    if (next.period !== "today")       params.set("period", next.period);
+    if (next.customFrom)               params.set("from",   next.customFrom);
+    if (next.customTo)                 params.set("to",     next.customTo);
+    if (next.direction !== "all")      params.set("direction", next.direction);
+    if (next.duration !== "2")         params.set("duration",  next.duration);
+    if (next.role !== "all")           params.set("role",    next.role);
+    if (next.scorable !== "scorable")  params.set("scorable", next.scorable);
+    if (next.company !== "all")        params.set("company", next.company);
+    if (next.agentIds.length > 0)      params.set("agents", next.agentIds.join(","));
+    if (next.search)                   params.set("search", next.search);
+    const p = (updates as any).page ?? 1;
+    if (p > 1) params.set("page", String(p));
+    startTransition(() => { router.push(`${pathname}?${params.toString()}`); });
+  }, [initialFilters, pathname, router]);
+
+  const setCompanyId  = (v: string)   => pushFilters({ company:   v });
+  const setAgentIds   = (v: string[]) => pushFilters({ agentIds:  v });
+  const setDirection  = (v: string)   => pushFilters({ direction: v });
+  const setDuration   = (v: string)   => pushFilters({ duration:  v });
+  const setRole       = (v: string)   => pushFilters({ role:      v });
+  const setScorable   = (v: string)   => pushFilters({ scorable:  v });
+  const setPeriod     = (v: DatePeriod) => pushFilters({ period:  v });
+  const setCustomFrom = (v: string)   => pushFilters({ customFrom: v });
+  const setCustomTo   = (v: string)   => pushFilters({ customTo:   v });
+  const setPage       = (p: number)   => pushFilters({ page: p } as any);
+
+  // Debounced search
+  const setSearch = (v: string) => {
+    setSearchText(v);
+    if (searchDebounce.current) clearTimeout(searchDebounce.current);
+    searchDebounce.current = setTimeout(() => pushFilters({ search: v }), 400);
+  };
+
+
+  const [leadSource,   setLeadSource]   = useState("all");
+  const [expandedRow,  setExpandedRow]  = useState<string | null>(null);
+  const [speakingRow,  setSpeakingRow]  = useState<string | null>(null);
 
   const isAdmin = accessRole === "admin" || accessRole === "super_admin";
 
@@ -808,48 +901,24 @@ export default function LiveCallsClient({ calls, totalCalls, companies, accessRo
     { label: "Transcript",           getValue: r => r.transcript },
   ];
 
-  const agents = useMemo(() => {
-    const map = new Map<string, string>();
-    calls.forEach(c => { if (c.user_id && c.agent?.full_name) map.set(c.user_id, c.agent.full_name); });
-    return Array.from(map.entries()).map(([value, label]) => ({ value, label }));
-  }, [calls]);
+  // Agents come from server — use directly
+  const agents = agentsProp;
 
+  // Lead sources derived from current page (best-effort — server-side impl deferred)
   const leadSources = useMemo(() => {
     const set = new Set<string>();
     calls.forEach(c => { const ls = c.evaluation?.meta?.lead_source; if (ls) set.add(ls); });
     return Array.from(set).sort();
   }, [calls]);
 
-  const filtered = useMemo(() => calls.filter(c => {
-    if (companyId !== "all" && c.company_id !== companyId) return false;
-    if (agentIds.length > 0 && !agentIds.includes(c.user_id)) return false;
-    if (direction !== "all" && c.direction !== direction) return false;
-    if (duration !== "all" && !meetsMinDuration(c.duration_sec, duration)) return false;
-    if (role !== "all" && (c.agent?.agent_type ?? "none") !== role) return false;
-    if (scorable === "scorable" && !c.scorable) return false;
-    if (leadSource !== "all" && c.evaluation?.meta?.lead_source !== leadSource) return false;
-    const { from: pFrom, to: pTo } = periodBounds(period, customFrom, customTo);
-    if (pFrom && new Date(c.created_at) < pFrom) return false;
-    if (pTo   && new Date(c.created_at) > pTo)   return false;
-    if (search) {
-      const q = search.toLowerCase();
-      if (!(c.contact_name ?? "").toLowerCase().includes(q) &&
-          !(c.contact_phone ?? "").includes(q) &&
-          !(c.agent?.full_name ?? "").toLowerCase().includes(q)) return false;
-    }
-    return true;
-  }), [calls, companyId, agentIds, direction, duration, role, scorable, leadSource, period, customFrom, customTo, search]);
+  // Data is already filtered + paginated from server — use as-is
+  const filtered = calls;
+  const pageRows = calls;
 
-  const PAGE_SIZE  = 15;
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const safePage   = Math.min(page, totalPages);
-  const pageRows   = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const totalPages = Math.max(1, Math.ceil(filteredCount / pageSize));
+  const safePage   = page;
 
-  const avgScore = useMemo(() => {
-    const scored = filtered.filter(c => c.score !== null);
-    if (!scored.length) return null;
-    return Math.round(scored.reduce((s, c) => s + c.score!, 0) / scored.length);
-  }, [filtered]);
+  const avgScore = avgScoreServer;
 
   const inputStyle: React.CSSProperties = {
     background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)",
@@ -891,9 +960,9 @@ export default function LiveCallsClient({ calls, totalCalls, companies, accessRo
             {/* Summary stats */}
             <div style={{ display: "flex", gap: 10 }}>
               {[
-                { label: "Showing",    value: `${filtered.length.toLocaleString()} / ${totalCalls.toLocaleString()}`, color: "#fff" },
+                { label: "Showing",    value: `${filteredCount.toLocaleString()} / ${totalCalls.toLocaleString()}`, color: "#fff" },
                 { label: "Avg Score",  value: avgScore !== null ? String(avgScore) : "—", color: avgScore !== null ? scoreColor(avgScore).color : "#475569" },
-                { label: "Scorable",   value: `${filtered.filter(c => c.scorable).length}`, color: "#43B749" },
+                { label: "Scorable",   value: `${scorableCount.toLocaleString()}`, color: "#43B749" },
               ].map(({ label, value, color }) => (
                 <div key={label} style={{
                   background: "rgba(255,255,255,0.025)", border: "1px solid rgba(255,255,255,0.07)",
@@ -945,13 +1014,13 @@ export default function LiveCallsClient({ calls, totalCalls, companies, accessRo
           <Search size={12} style={{ position: "absolute", left: 10, color: "#334155", pointerEvents: "none" }} />
           <input
             placeholder="Search contact, agent…"
-            value={search}
+            value={searchText}
             onChange={e => setSearch(e.target.value)}
             style={{ ...inputStyle, paddingLeft: 28, width: 180 }}
             onFocus={e => (e.currentTarget.style.borderColor = "rgba(48,125,192,0.4)")}
             onBlur={e => (e.currentTarget.style.borderColor = "rgba(255,255,255,0.08)")}
           />
-          {search && (
+          {searchText && (
             <button onClick={() => setSearch("")} style={{ position: "absolute", right: 8, background: "none", border: "none", cursor: "pointer", color: "#475569", display: "flex" }}>
               <X size={11} />
             </button>
@@ -1032,7 +1101,7 @@ export default function LiveCallsClient({ calls, totalCalls, companies, accessRo
           </thead>
           <tbody>
             <AnimatePresence>
-            {filtered.length === 0 && (
+            {filteredCount === 0 && (
               <tr>
                 <td colSpan={12} style={{ padding: "60px 16px", textAlign: "center" }}>
                   <div style={{
@@ -1051,9 +1120,13 @@ export default function LiveCallsClient({ calls, totalCalls, companies, accessRo
               const sc = scoreColor(c.score);
               const rs = resultStyle(c.call_result);
               const agentName = c.agent?.full_name ?? c.agent_phone;
+              const isExpanded = expandedRow === c.id;
+              const summary = c.evaluation?.call_summary;
+              const colCount = showCost ? 12 : 11;
               return (
+                <React.Fragment key={c.id}>
                 <motion.tr
-                  key={c.id}
+                  key={`row-${c.id}`}
                   initial={{ opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, x: -8 }}
@@ -1194,11 +1267,56 @@ export default function LiveCallsClient({ calls, totalCalls, companies, accessRo
                     </td>
                   )}
 
-                  {/* Arrow */}
+                  {/* Expand / Arrow */}
                   <td style={{ padding: "12px 10px", width: 28 }}>
-                    <ChevronRight size={13} style={{ color: "#334155" }} />
+                    {summary ? (
+                      <button
+                        onClick={e => { e.stopPropagation(); if (isExpanded) { window.speechSynthesis.cancel(); setSpeakingRow(null); } setExpandedRow(isExpanded ? null : c.id); }}
+                        style={{ background: "none", border: "none", cursor: "pointer", color: isExpanded ? "#307DC0" : "#334155", display: "flex", padding: 0, transition: "color 0.15s" }}
+                      >
+                        <ChevronDown size={13} style={{ transform: isExpanded ? "rotate(180deg)" : "rotate(0deg)", transition: "transform 0.2s" }} />
+                      </button>
+                    ) : (
+                      <ChevronRight size={13} style={{ color: "#334155" }} />
+                    )}
                   </td>
                 </motion.tr>
+                {/* Summary strip */}
+                {isExpanded && summary && (
+                  <tr key={`summary-${c.id}`} style={{ background: "rgba(48,125,192,0.03)", borderBottom: "1px solid rgba(255,255,255,0.03)" }}>
+                    <td colSpan={colCount} style={{ padding: "10px 20px 14px 20px" }}>
+                      <div style={{ display: "flex", alignItems: "flex-start", gap: 10, maxWidth: 920 }}>
+                        <p style={{ margin: 0, flex: 1, fontSize: 12, color: "#94a3b8", lineHeight: 1.7 }}>{summary}</p>
+                        <button
+                          onClick={e => {
+                            e.stopPropagation();
+                            if (speakingRow === c.id) {
+                              window.speechSynthesis.cancel();
+                              setSpeakingRow(null);
+                            } else {
+                              window.speechSynthesis.cancel();
+                              const utt = new SpeechSynthesisUtterance(summary);
+                              utt.rate = 0.95;
+                              utt.onend = () => setSpeakingRow(null);
+                              utt.onerror = () => setSpeakingRow(null);
+                              window.speechSynthesis.speak(utt);
+                              setSpeakingRow(c.id);
+                            }
+                          }}
+                          title={speakingRow === c.id ? "Stop" : "Read aloud"}
+                          style={{
+                            flexShrink: 0, marginTop: 2, background: "none", border: "none", cursor: "pointer", padding: 4, borderRadius: 6,
+                            color: speakingRow === c.id ? "#ED1F24" : "#475569",
+                            transition: "color 0.15s",
+                          }}
+                        >
+                          {speakingRow === c.id ? <VolumeX size={14} /> : <Volume2 size={14} />}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                )}
+                </React.Fragment>
               );
             })}
             </AnimatePresence>
@@ -1208,11 +1326,12 @@ export default function LiveCallsClient({ calls, totalCalls, companies, accessRo
         {/* Pagination */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 20px", borderTop: "1px solid rgba(255,255,255,0.05)" }}>
           <span style={{ fontSize: 11, fontWeight: 600, color: "#475569" }}>
-            {filtered.length === 0 ? "0 calls" : `${(safePage - 1) * PAGE_SIZE + 1}–${Math.min(safePage * PAGE_SIZE, filtered.length)} of ${filtered.length}`}
+            {filteredCount === 0 ? "0 calls" : `${(safePage - 1) * pageSize + 1}–${Math.min(safePage * pageSize, filteredCount)} of ${filteredCount.toLocaleString()}`}
+            {isPending && <span style={{ marginLeft: 8, color: "#307DC0" }}>loading…</span>}
           </span>
-          {filtered.length > PAGE_SIZE && (
+          {totalPages > 1 && (
             <div style={{ display: "flex", gap: 4 }}>
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
+              {Array.from({ length: Math.min(totalPages, 10) }, (_, i) => i + 1).map((p) => (
                 <button key={p} onClick={() => setPage(p)} style={{
                   minWidth: 30, height: 30, borderRadius: 8, border: "none",
                   fontSize: 12, fontWeight: 600, cursor: "pointer",
@@ -1221,17 +1340,18 @@ export default function LiveCallsClient({ calls, totalCalls, companies, accessRo
                   transition: "background 0.15s",
                 }}>{p}</button>
               ))}
+              {totalPages > 10 && <span style={{ color: "#475569", fontSize: 12, padding: "0 4px", alignSelf: "center" }}>…{totalPages}</span>}
             </div>
           )}
-          {filtered.length > PAGE_SIZE && (
+          {totalPages > 1 && (
             <div style={{ display: "flex", gap: 6 }}>
-              <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={safePage === 1} style={{
+              <button onClick={() => setPage(Math.max(1, safePage - 1))} disabled={safePage === 1} style={{
                 padding: "5px 12px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.08)",
                 fontSize: 12, fontWeight: 600, background: "transparent",
                 cursor: safePage === 1 ? "default" : "pointer",
                 color: safePage === 1 ? "#334155" : "#94a3b8", opacity: safePage === 1 ? 0.4 : 1,
               }}>← Prev</button>
-              <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={safePage === totalPages} style={{
+              <button onClick={() => setPage(Math.min(totalPages, safePage + 1))} disabled={safePage === totalPages} style={{
                 padding: "5px 12px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.08)",
                 fontSize: 12, fontWeight: 600, background: "transparent",
                 cursor: safePage === totalPages ? "default" : "pointer",

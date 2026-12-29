@@ -540,5 +540,11 @@ OUTPUT JSON SCHEMA (return this exactly, raw JSON only)
     "worked": "specific moment that worked with exact quote",
     "fix": "specific behavior to change with exact moment",
     "try_this_line": "exact sentence the rep could have said"
-  }
+  },
+  "coaching_actions": [
+    {"type": "behavioral", "action": "one specific behavioral change (tone, pacing, energy)"},
+    {"type": "tactical",   "action": "one specific tactical technique to apply or avoid"},
+    {"type": "strategic",  "action": "one higher-level strategic shift for this rep's approach"}
+  ],
+  "call_summary": "3-4 sentence plain-English summary: what the call was about, how the rep performed overall, one key strength shown, one key area to improve. Readable in under 60 seconds."
 }`;

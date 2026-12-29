@@ -81,6 +81,8 @@ export interface ScoreResult {
 
   // Coaching
   coaching: CoachingResult | null;
+  coaching_actions: { type: "behavioral" | "tactical" | "strategic"; action: string }[];
+  call_summary: string | null;
 
   // Usage
   _usage: { inputTokens: number; outputTokens: number; costUsd: number; model: string };
@@ -229,6 +231,8 @@ export async function scoreCall(
       score_band: null,
       flags: [],
       coaching: null,
+      coaching_actions: [],
+      call_summary: null,
       _usage: emptyUsage,
     };
   }
@@ -346,6 +350,8 @@ export async function scoreCall(
       score_band: null,
       flags: low_confidence ? ["LOW_CONFIDENCE"] : [],
       coaching: null,
+      coaching_actions: [],
+      call_summary: null,
       _usage,
     };
   }
@@ -400,6 +406,11 @@ export async function scoreCall(
           try_this_line:  parsed.coaching.try_this_line  ?? "",
         }
       : null,
+    coaching_actions: (parsed.coaching_actions ?? []).map((a: { type: string; action: string }) => ({
+      type:   (["behavioral", "tactical", "strategic"].includes(a.type) ? a.type : "behavioral") as "behavioral" | "tactical" | "strategic",
+      action: a.action ?? "",
+    })),
+    call_summary: parsed.call_summary ?? null,
     _usage,
   };
 }
